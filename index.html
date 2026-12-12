@@ -147,6 +147,19 @@ dialog{background:var(--bg)}
 .row .main,.check{border:0;background:rgba(255,255,255,.3)}
 .row .main{border-radius:30px;min-height:56px;padding:10px 22px}.check{width:56px;height:56px;min-height:56px;border-radius:50%;padding:0}
 
+button,input[type=text],input[type=password],input[type=date],input[type=time],input[type=number]{border-radius:30px}
+input[type=text],input[type=password],input[type=date],input[type=time],input[type=number]{border:0;background:rgba(255,255,255,.3);min-height:56px;padding:0 22px}
+input::placeholder,textarea::placeholder{color:var(--sub);opacity:.7}
+textarea{border:0;background:rgba(255,255,255,.3);border-radius:28px;padding:16px 22px}
+.row.add input{margin:0}
+.gem,.sw,.check,.plus{border-radius:50%}
+.cell{border-radius:18px}.ent .ic,.entry .ic{border-radius:50%}
+.seg{border-radius:34px}.seg button{border-radius:30px}
+.empty,.box{border-radius:28px}.row .main.static{border-radius:30px}
+.tcard .dtl{font-size:12px;color:var(--sub)}
+.fields input{padding:0 14px}.row.step input[type=number]{width:84px;padding:0 10px;text-align:center}.row.step input[type=text]{min-width:0}
+dialog button,dialog input{font-size:inherit}
+
 </style>
 </head>
 <body>
@@ -167,7 +180,7 @@ dialog{background:var(--bg)}
 </div>
 <script>
 "use strict";
-const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-13-7";
+const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-13-9";
 const ICONS=["m-blue","m-green","m-greenblue","m-palepurple","m-skyblue","m-white","m-yellowgreen","k-rainbow","k-green","k-blue","k-purple","clover"];
 const CHEER=["ひとつ入ったよ","できたね","積み重なってるよ","えらいね","いいね、ためたよ","小さくても、ちゃんとできたこと"];
 const COLORS=["#f0a9a9","#f5c27a","#ecdc7c","#a3d9a0","#80cbdc","#90a9f0","#b9a0ec","#eaa0cb"];
@@ -291,7 +304,7 @@ function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show"
 const img=(id,px)=>`<span class="im g-${id}" style="width:${px}px;height:${px}px"></span>`;
 const empty=t=>`<div class="empty">${t}</div>`;
 const seg=(key,list)=>`<div class="seg">${list.map(([id,l])=>`<button data-act="sub" data-key="${key}" data-id="${id}" class="${sub[key]===id?"on":""}">${l}</button>`).join("")}</div>`;
-const addRow=(kind,ph,extra,plus)=>`<div class="row add${plus?" pl":""}" data-kind="${kind}" data-extra="${esc(extra||"")}"><input type="text" placeholder="${esc(ph)}" aria-label="${esc(ph)}" enterkeyhint="done" autocomplete="off">${plus?'<button type="button" class="plus" data-act="add" aria-label="追加">＋</button>':'<button type="button" class="primary" data-act="add">追加</button>'}</div>`;
+const addRow=(kind,ph,extra)=>`<div class="row add pl" data-kind="${kind}" data-extra="${esc(extra||"")}"><input type="text" placeholder="${esc(ph)}" aria-label="${esc(ph)}" enterkeyhint="done" autocomplete="off"><button type="button" class="plus" data-act="add" aria-label="追加">＋</button></div>`;
 const checkRow=(done,name,kind,id)=>`<div class="row ${done?"done":""}"><button class="main" data-act="${kind}Open" data-id="${esc(id)}">${esc(name)}</button><button class="check" data-act="${kind}Check" data-id="${esc(id)}" aria-pressed="${done}" aria-label="${esc(name)}をチェック">${done?"✓":""}</button></div>`;
 const plainRow=(html,act,id)=>`<div class="row"><button class="main" data-act="${act}" data-id="${esc(id)}">${html}</button></div>`;
 const picks=(list,sel)=>`<div class="chips" id="picks">${list.map(x=>`<button type="button" data-act="pick" data-id="${esc(x.id)}" class="${sel.includes(x.id)?"on":""}" aria-pressed="${sel.includes(x.id)}">${esc(x.name)}</button>`).join("")||'<span class="note">まだありません</span>'}</div>`;
@@ -328,7 +341,7 @@ function showShopShop(id){
 function editShopItem(id){
   const i=sItem(id);
   editSheet({title:"ほしいものを編集",name:i.name,del:true,
-    body:`<h2>売っているお店（タップで選ぶ）</h2>${picks(data.shop.shops,i.shops)}<div class="row"><input type="text" id="e-new" placeholder="新しいお店の名前" aria-label="新しいお店の名前"><button type="button" class="primary" data-act="eNewShop">お店を追加</button></div>`,
+    body:`<h2>売っているお店（タップで選ぶ）</h2>${picks(data.shop.shops,i.shops)}<div class="row pl"><input type="text" id="e-new" placeholder="新しいお店の名前" aria-label="新しいお店の名前"><button type="button" class="plus" data-act="eNewShop" aria-label="お店を追加">＋</button></div>`,
     save:n=>{i.name=n;i.shops=pickedIds()},del:()=>{data.shop.items=data.shop.items.filter(x=>x.id!==id)}});
   editState.itemId=id;
 }
@@ -340,7 +353,7 @@ function editShopShop(id){
 /* ---------- ごはん（ごはんメモ） ---------- */
 const fItem=id=>data.food.items.find(i=>i.id===id),fDish=id=>data.food.dishes.find(d=>d.id===id);
 function vFood(){
-  let h=seg("food",[["list","今日の買い物"],["food","食材"],["dish","献立"],["edit","編集"]]),s=sub.food,F=data.food;
+  let h=seg("food",[["list","買うもの"],["food","食材"],["dish","献立"],["edit","編集"]]),s=sub.food,F=data.food;
   if(s==="list"){
     h+=addRow("foodList","買うものを入力")+'<p><button data-act="foodPicker">いつもの食材から選ぶ</button></p>';
     h+=F.list.map(x=>checkRow(x.done,x.name,"foodList",x.id)).join("")||empty("今日買うものを入れてね。<br>名前をタップすると、直したり消したりできます。");
@@ -489,7 +502,7 @@ function vJar(){
   const E=data.jar.entries;let h=seg("jar",[["bin","びん"],["log","きろく"]]);
   if(sub.jar==="bin"){
     const n=E.length,jar=jarIdx(n),cur=curEntries().length,today=E.filter(e=>dayKey(e.ts)===dayKey(Date.now())).length;
-    h+=addRow("jar","できたこと（例：起きた）").replace("追加","ためる");
+    h+=addRow("jar","できたこと（例：起きた）").replace("aria-label=\"追加\"","aria-label=\"ためる\"");
     h+=`<p class="count">${n?`今日は <b>${today}</b> こ ・ ぜんぶで <b>${n}</b> こ<br><span class="note">今の瓶 ${cur} / ${PER} ・ ためたものは、ずっと残ります</span>`:'<span class="note">どんなに小さなことでも、ひとつ入れてみよう</span>'}</p>
     <div class="jarwrap"><div class="im jarback"></div><div class="pile" id="pile"></div><div class="im jarimg"></div></div>${jar?`<p class="shelf note">いっぱいになった瓶が ${jar} こ あるよ 🎉</p>`:""}`;
   }else{
@@ -589,7 +602,7 @@ function calcPlan(p){
 function vTrip(){
   const p=plan();
   if(!p){
-    let h=`<h1>出かける</h1><p class="note">着きたい時刻から逆算して、「何時に起きる？何時に家を出る？」を出します。</p><div class="row add" data-kind="trip"><input type="text" placeholder="予定の名前（例：病院）" aria-label="予定の名前" autocomplete="off"><button type="button" class="primary" data-act="add">追加</button></div>`;
+    let h=`<h1>出かける</h1><p class="note">着きたい時刻から逆算して、「何時に起きる？何時に家を出る？」を出します。</p><div class="row add pl" data-kind="trip"><input type="text" placeholder="予定の名前（例：病院）" aria-label="予定の名前" autocomplete="off"><button type="button" class="plus" data-act="add" aria-label="追加">＋</button></div>`;
     h+=data.trip.plans.map(x=>{const c=calcPlan(x);return plainRow(esc(x.name)+` <span class="note">起きる ${dayTag(c.wake)}${fmt(c.wake)} ・ 出発 ${fmt(c.leave)}</span>`,"tripOpen",x.id)}).join("");
     if(!data.trip.plans.length)h+=empty("まだ予定がありません。")+'<p><button data-act="tripSample">サンプルを入れてみる</button></p>';
     return h;
@@ -601,10 +614,10 @@ function vTrip(){
   <div class="fields"><label>着きたい時刻<input type="time" data-f="arrive" value="${esc(fmt(c.arrive))}"></label><label>移動 (分)<input type="number" inputmode="numeric" min="0" data-f="travel" value="${p.travel}"></label><label>余裕 (分)<input type="number" inputmode="numeric" min="0" data-f="buffer" value="${p.buffer}"></label></div>
   <h2>支度（家を出るまで）</h2>
   ${p.steps.map(s=>`<div class="row step"><input type="text" data-f="sname" data-sid="${esc(s.id)}" value="${esc(s.name)}" aria-label="支度の名前"><input type="number" inputmode="numeric" min="0" data-f="smin" data-sid="${esc(s.id)}" value="${s.min}" aria-label="分"><button data-act="stepDel" data-id="${esc(s.id)}" aria-label="消す">✕</button></div>`).join("")}
-  <div class="row add" data-kind="step"><input type="text" placeholder="支度を追加（例：シャワー）" aria-label="支度を追加" autocomplete="off"><button type="button" class="primary" data-act="add">追加</button></div>
+  <div class="row add pl" data-kind="step"><input type="text" placeholder="支度を追加（例：シャワー）" aria-label="支度を追加" autocomplete="off"><button type="button" class="plus" data-act="add" aria-label="追加">＋</button></div>
   <h2>流れ</h2><div class="tl">${c.tl.map(x=>`<div class="${x.big?"big":""}"><time>${dayTag(x.t)}${fmt(x.t)}</time><span>${esc(x.label)}</span></div>`).join("")}</div>
   <h2>持ち物</h2>${p.items.map(i=>checkRow(i.done,i.name,"tripItem",i.id)).join("")}
-  <div class="row add" data-kind="tripItem"><input type="text" placeholder="持ち物を追加（例：保険証）" aria-label="持ち物を追加" autocomplete="off"><button type="button" class="primary" data-act="add">追加</button></div>
+  <div class="row add pl" data-kind="tripItem"><input type="text" placeholder="持ち物を追加（例：保険証）" aria-label="持ち物を追加" autocomplete="off"><button type="button" class="plus" data-act="add" aria-label="追加">＋</button></div>
   ${p.items.some(i=>i.done)?'<button data-act="tripReset">チェックを全部はずす</button>':""}
   <p style="margin-top:22px"><button class="danger" data-act="tripDel">この予定を消す</button></p>`;
 }
@@ -636,9 +649,9 @@ let clockStyle=0;try{clockStyle=(JSON.parse(localStorage.getItem(UIKEY))||{}).cl
 function clockHtml(){const d=new Date(),h=d.getHours();return (h<12?"AM ":"PM ")+pad(h%12||12)+":"+pad(d.getMinutes())}
 function anaHands(){const d=new Date(),m=d.getMinutes(),h=(d.getHours()%12)+m/60;return`<svg viewBox="0 0 100 100" class="ana" aria-hidden="true"><line id="hh" x1="50" y1="50" x2="50" y2="28" transform="rotate(${h*30} 50 50)"/><line id="mh" x1="50" y1="50" x2="50" y2="14" transform="rotate(${m*6} 50 50)"/></svg>`}
 function tickClock(){const c=$("#clk");if(!c)return;c.textContent=clockHtml();const d=new Date(),m=d.getMinutes(),h=(d.getHours()%12)+m/60,a=$("#hh"),b=$("#mh");if(a)a.setAttribute("transform",`rotate(${h*30} 50 50)`);if(b)b.setAttribute("transform",`rotate(${m*6} 50 50)`)}
-function dayBlock(label,list,empt,d){
+function dayBlock(label,list,empt,d,showDate){
   const h=hits(list,d);
-  return `<div class="tcard"><span class="lab">${label}</span>${h.length?h.map(e=>`<div class="hit">${pill(e)} <b>${esc(e.name)}</b>${e.note?` <span class="note">${esc(e.note)}</span>`:""}</div>`).join(""):`<div class="note">${empt}</div>`}</div>`;
+  return `<div class="tcard"><span class="lab">${label}${showDate?` <span class="dtl">（${d.getMonth()+1}/${d.getDate()} ${WD[d.getDay()]}曜収集）</span>`:""}</span>${h.length?h.map(e=>`<div class="hit">${pill(e)} <b>${esc(e.name)}</b>${e.note?` <span class="note">${esc(e.note)}</span>`:""}</div>`).join(""):`<div class="note">${empt}</div>`}</div>`;
 }
 function vToday(){
   const t=new Date(),m=new Date(t.getFullYear(),t.getMonth(),t.getDate()+1),T=data.today;
@@ -647,8 +660,8 @@ function vToday(){
   const p=data.trip.plans[0],c=p&&calcPlan(p);
   const wk=WD[t.getDay()]+"曜日";
   return `<div class="hero" role="timer" aria-label="日付と時計"><div class="hl"><span class="y">${t.getFullYear()}</span><span class="dd">${t.getMonth()+1}月${t.getDate()}日</span><span class="wk">${wk}</span></div><div class="hr"><span class="clk" id="clk">${clockHtml()}</span>${anaHands()}</div></div>
-    <h2>今日のやること</h2>${addRow("todo","やることを入力","",true)}${T.todos.map(x=>checkRow(x.done,x.name,"todo",x.id)).join("")||'<p class="note">小さなことでも入れてみてね</p>'}${T.todos.some(x=>x.done)?'<button data-act="todoClear">チェックしたものを消す</button>':""}
-  <h2>ごみ</h2><div class="two">${dayBlock("きょうすてる",data.trash.types,"なし",m)}${dayBlock("あしたすてる",data.trash.types,"なし",new Date(t.getFullYear(),t.getMonth(),t.getDate()+2))}</div>
+    <h2>今日のやること</h2>${addRow("todo","やることを入力")}${T.todos.map(x=>checkRow(x.done,x.name,"todo",x.id)).join("")||""}${T.todos.some(x=>x.done)?'<button data-act="todoClear">チェックしたものを消す</button>':""}
+  <h2>ごみ</h2><div class="two">${dayBlock("きょうすてる",data.trash.types,"なし",m,true)}${dayBlock("あしたすてる",data.trash.types,"なし",new Date(t.getFullYear(),t.getMonth(),t.getDate()+2),true)}</div>
   <h2>ポイント</h2><div class="two">${dayBlock("今日",data.points.shops,"なし",t)}${dayBlock("明日",data.points.shops,"なし",m)}</div>
   <h2>メモ</h2><textarea id="memo" rows="6" placeholder="今日のことを自由にメモ" aria-label="メモ">${esc(T.memo)}</textarea>`;
 }
