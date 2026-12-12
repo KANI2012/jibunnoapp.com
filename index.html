@@ -180,7 +180,7 @@ dialog button,dialog input{font-size:inherit}
 </div>
 <script>
 "use strict";
-const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-13-9";
+const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-13-10";
 const ICONS=["m-blue","m-green","m-greenblue","m-palepurple","m-skyblue","m-white","m-yellowgreen","k-rainbow","k-green","k-blue","k-purple","clover"];
 const CHEER=["ひとつ入ったよ","できたね","積み重なってるよ","えらいね","いいね、ためたよ","小さくても、ちゃんとできたこと"];
 const COLORS=["#f0a9a9","#f5c27a","#ecdc7c","#a3d9a0","#80cbdc","#90a9f0","#b9a0ec","#eaa0cb"];
@@ -661,7 +661,7 @@ function vToday(){
   const wk=WD[t.getDay()]+"曜日";
   return `<div class="hero" role="timer" aria-label="日付と時計"><div class="hl"><span class="y">${t.getFullYear()}</span><span class="dd">${t.getMonth()+1}月${t.getDate()}日</span><span class="wk">${wk}</span></div><div class="hr"><span class="clk" id="clk">${clockHtml()}</span>${anaHands()}</div></div>
     <h2>今日のやること</h2>${addRow("todo","やることを入力")}${T.todos.map(x=>checkRow(x.done,x.name,"todo",x.id)).join("")||""}${T.todos.some(x=>x.done)?'<button data-act="todoClear">チェックしたものを消す</button>':""}
-  <h2>ごみ</h2><div class="two">${dayBlock("きょうすてる",data.trash.types,"なし",m,true)}${dayBlock("あしたすてる",data.trash.types,"なし",new Date(t.getFullYear(),t.getMonth(),t.getDate()+2),true)}</div>
+  <h2>ごみ</h2><div class="two">${dayBlock("きょうすてる",data.trash.types,"なし",m)}${dayBlock("あしたすてる",data.trash.types,"なし",new Date(t.getFullYear(),t.getMonth(),t.getDate()+2))}</div>
   <h2>ポイント</h2><div class="two">${dayBlock("今日",data.points.shops,"なし",t)}${dayBlock("明日",data.points.shops,"なし",m)}</div>
   <h2>メモ</h2><textarea id="memo" rows="6" placeholder="今日のことを自由にメモ" aria-label="メモ">${esc(T.memo)}</textarea>`;
 }
@@ -706,7 +706,7 @@ function render(){
   $("#tabs").innerHTML=TABS.map(([id,l])=>`<button data-tab="${id}" ${id===tab?'aria-current="page"':""}>${l}</button>`).join("");
   const cur=$("#tabs [aria-current]");if(cur&&cur.scrollIntoView)cur.scrollIntoView({inline:"center",block:"nearest"});
   const V={today:vToday,shop:vShop,food:vFood,jar:vJar,trip:vTrip,trash:()=>vCal("trash"),points:()=>vCal("points"),set:vSet};
-  $("#view").innerHTML=(tab==="jar"||tab==="set"||tab==="today"?"":bubble())+V[tab]();
+  $("#view").innerHTML=V[tab]();
   if(tab==="jar"&&sub.jar==="bin")mountJar();
 }
 const refresh=()=>{render();if(curSheet&&$("#sheet").open)curSheet()};
