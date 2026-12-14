@@ -130,7 +130,7 @@ textarea{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line)
 .glance{display:grid;grid-template-columns:1fr 1fr;gap:8px}.glance button{display:flex;flex-direction:column;align-items:center;gap:2px;background:var(--glass);padding:12px 6px}
 .glance b{font-size:26px;color:var(--accent);font-variant-numeric:tabular-nums}.glance span{font-size:13px;color:var(--sub)}
 
-body,button,input,textarea,select{font-family:"DotGothic","Hiragino Sans",sans-serif}
+body,button,input,textarea,select{font-family:"UserFont","DotGothic","Hiragino Sans",sans-serif}
 h1,h2,b,strong,.primary{font-weight:400}
 h2{color:var(--text)}
 .tcard{border-radius:30px;background:rgba(255,255,255,.22);border:0;padding:14px 16px;min-height:120px}
@@ -168,6 +168,7 @@ dialog button,dialog input{font-size:inherit}
 <main id="view"></main>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="sheet"></dialog>
+<input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2,font/*" hidden>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <div id="lock" hidden>
 <form id="lockForm" class="stack">
@@ -180,7 +181,7 @@ dialog button,dialog input{font-size:inherit}
 </div>
 <script>
 "use strict";
-const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-13-10";
+const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-14-1";
 const ICONS=["m-blue","m-green","m-greenblue","m-palepurple","m-skyblue","m-white","m-yellowgreen","k-rainbow","k-green","k-blue","k-purple","clover"];
 const CHEER=["ひとつ入ったよ","できたね","積み重なってるよ","えらいね","いいね、ためたよ","小さくても、ちゃんとできたこと"];
 const COLORS=["#f0a9a9","#f5c27a","#ecdc7c","#a3d9a0","#80cbdc","#90a9f0","#b9a0ec","#eaa0cb"];
@@ -674,6 +675,8 @@ function vSet(){
   <p class="note">これからの3か月分を、カレンダーに入れるファイルにします。入れると通知（ごみは前日の20時、ポイントは当日の9時）が鳴るようになります。入れた予定はiPhone（や、同期設定をしていればそのアカウント）に保存されます。使うかどうかはおまかせです。</p>
   <h2>パスワードロック</h2><button data-act="lock">${data.lock?"オフにする":"オンにする"}</button>
   <p class="note">画面を開けにくくする鍵です。バックアップファイルは暗号化されません。</p>
+  <h2>フォント</h2><div class="chips"><button data-act="fontPick">フォントを読み込む</button>${userFont?'<button data-act="fontReset">もとにもどす</button>':""}</div>
+  <p class="note">${userFont?"いまのフォント：「"+esc(userFont)+"」。":""}持っているフォントファイル（.ttf / .otf / .woff2）を選ぶと、このスマホの中だけに保存して、アプリ全体で使います。ファイルはネットに出ません。収録されていない漢字は、ドット文字で表示されます。</p>
   <h2>アプリの更新</h2><button data-act="refresh">最新版にする</button>
   <p class="note">見た目が古いままのときに押してね。中身は消えません。<br>バージョン ${VERSION}</p>`;
 }
@@ -695,6 +698,15 @@ async function sendFile(name,text,type){
   if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file]})}catch(e){}return}
   const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;a.click();
 }
+let userFont="";
+const fdb=()=>new Promise((ok,ng)=>{const r=indexedDB.open("kurashi-font",1);r.onupgradeneeded=()=>r.result.createObjectStore("f");r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)});
+const fget=async()=>{const d=await fdb();return new Promise(ok=>{const q=d.transaction("f").objectStore("f").get("font");q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})};
+const fput=async v=>{const d=await fdb();return new Promise((ok,ng)=>{const t=d.transaction("f","readwrite"),s=t.objectStore("f");v?s.put(v,"font"):s.delete("font");t.oncomplete=ok;t.onerror=()=>ng(t.error)})};
+async function applyFont(rec){
+  if(!rec){userFont="";return}
+  const f=new FontFace("UserFont",rec.buf);await f.load();document.fonts.add(f);userFont=rec.name;
+}
+fget().then(applyFont).then(()=>{if(tab==="set")render()}).catch(()=>{});
 async function hash(pw,salt){
   const k=await crypto.subtle.importKey("raw",new TextEncoder().encode(pw),"PBKDF2",false,["deriveBits"]);
   const b=await crypto.subtle.deriveBits({name:"PBKDF2",hash:"SHA-256",salt:new TextEncoder().encode(salt),iterations:200000},k,256);
@@ -735,6 +747,8 @@ const A={
   foodListOpen:(b)=>{const i=data.food.list.find(x=>x.id===b.dataset.id);editSheet({title:"買うものを直す",name:i.name,del:true,save:n=>{i.name=n},del:()=>{data.food.list=data.food.list.filter(x=>x!==i)}})},
   foodListClear:()=>{data.food.list=data.food.list.filter(x=>!x.done);save();refresh()},
   clockStyle:()=>{clockStyle=(clockStyle+1)%3;try{localStorage.setItem(UIKEY,JSON.stringify({tab,clock:clockStyle}))}catch(e){}render()},
+  fontPick:()=>$("#fontFile").click(),
+  fontReset:async()=>{if(!confirm("フォントをもとにもどす？"))return;try{await fput(null)}catch(e){}location.reload()},
   foodPicker,
   todoCheck:(b)=>{const i=data.today.todos.find(x=>x.id===b.dataset.id);i.done=!i.done;save();refresh()},
   todoOpen:(b)=>{const i=data.today.todos.find(x=>x.id===b.dataset.id);editSheet({title:"やることを直す",name:i.name,del:true,save:n=>{i.name=n},del:()=>{data.today.todos=data.today.todos.filter(x=>x!==i)}})},
@@ -803,6 +817,12 @@ $("#sheet").addEventListener("click",e=>{
   if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)close();
 });
 $("#sheet").addEventListener("close",()=>{curSheet=null});
+$("#fontFile").addEventListener("change",async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const buf=await f.arrayBuffer(),rec={buf,name:f.name.replace(/\.[^.]+$/,"")};await applyFont(rec);await fput(rec);render();toast("フォントを読み込みました")}
+  catch(err){alert("このファイルは読み込めませんでした。.ttf / .otf / .woff2 のファイルか確認してね（zipのときは、先に解凍してね）")}
+  finally{e.target.value=""}
+});
 $("#file").addEventListener("change",async e=>{
   const f=e.target.files[0];if(!f)return;
   try{
