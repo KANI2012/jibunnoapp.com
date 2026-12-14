@@ -165,6 +165,19 @@ textarea{border:0;background:rgba(255,255,255,.3);border-radius:28px;padding:16p
 .fields input{padding:0 14px}.row.step input[type=number]{width:84px;padding:0 10px;text-align:center}.row.step input[type=text]{min-width:0}
 dialog button,dialog input{font-size:inherit}
 
+.result b{font-size:26px}.result span{font-size:12px}.result div{padding:12px 4px}
+.fl{display:block;margin:16px 0 8px;color:var(--sub);font-size:14px}
+.mini{min-height:36px;padding:0 14px;font-size:14px;background:rgba(255,255,255,.3);border:0}
+.chips .mini{min-width:36px}
+.row.cust{margin-top:8px}.row.cust input{max-width:140px}.unit{color:var(--sub);font-size:14px}
+.row.pl input[data-f=station]{flex:1}
+
+.thumbs{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;align-items:center;font-weight:400}
+.th{width:64px;height:64px;padding:0;border:0;border-radius:18px;overflow:hidden;background:rgba(255,255,255,.3);flex:none}
+.th img{width:100%;height:100%;object-fit:cover;display:block}
+.viewer{max-height:70vh;overflow:auto;border-radius:20px;background:rgba(0,0,0,.06);-webkit-overflow-scrolling:touch}
+.viewer img{display:block;width:100%;height:auto}.viewer.zoom img{width:260%;max-width:none}
+
 </style>
 </head>
 <body>
@@ -173,6 +186,7 @@ dialog button,dialog input{font-size:inherit}
 <main id="view"></main>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="sheet"></dialog>
+<input type="file" id="imgFile" accept="image/*" multiple hidden>
 <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2,font/*" hidden>
 <input type="file" id="file" accept=".json,application/json" hidden>
 <div id="lock" hidden>
@@ -186,7 +200,7 @@ dialog button,dialog input{font-size:inherit}
 </div>
 <script>
 "use strict";
-const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-14-5";
+const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-14-7";
 const ICONS=["m-blue","m-green","m-greenblue","m-palepurple","m-skyblue","m-white","m-yellowgreen","k-rainbow","k-green","k-blue","k-purple","clover"];
 const CHEER=["ひとつ入ったよ","できたね","積み重なってるよ","えらいね","いいね、ためたよ","小さくても、ちゃんとできたこと"];
 const COLORS=["#f0a9a9","#f5c27a","#ecdc7c","#a3d9a0","#80cbdc","#90a9f0","#b9a0ec","#eaa0cb"];
@@ -225,8 +239,8 @@ function cleanRule(r){
 }
 const cleanCal=x=>arr(x).map(e=>({id:str(e.id)||uid(),name:str(e.name),note:str(e.note),color:/^#[0-9a-fA-F]{6}$/.test(str(e.color))?e.color:COLORS[0],mark:MARKMAP[str(e.mark)]||str(e.mark)||"●",
   rules:arr(e.rules).map(cleanRule).filter(Boolean),skips:arr(e.skips).map(str).filter(s=>/^\d{4}-\d{2}-\d{2}$/.test(s))}));
-const cleanPlan=p=>({id:str(p.id)||uid(),name:str(p.name),arrive:/^\d{1,2}:\d{2}$/.test(str(p.arrive))?p.arrive:"09:00",travel:Math.max(0,num(p.travel,30)),buffer:Math.max(0,num(p.buffer,10)),
-  steps:arr(p.steps).map(s=>({id:str(s.id)||uid(),name:str(s.name),min:Math.max(0,num(s.min,10))})),items:arr(p.items).map(i=>({id:str(i.id)||uid(),name:str(i.name),done:!!i.done}))});
+const cleanPlan=p=>({id:str(p.id)||uid(),name:str(p.name),station:str(p.station),arrive:/^\d{1,2}:\d{2}$/.test(str(p.arrive))?p.arrive:"09:00",lead:Math.max(0,num(p.lead,20)),wake:Math.max(0,num(p.wake,120)),imgs:arr(p.imgs).map(str).filter(Boolean).slice(0,12),
+  items:arr(p.items).map(i=>({id:str(i.id)||uid(),name:str(i.name),done:!!i.done}))});
 function valid(s){
   if(!s||typeof s!=="object")throw new Error("bad");
   const d=blank(),sh=s.shop||{},f=s.food||{},j=s.jar||{},t=s.trip||{};
@@ -597,48 +611,70 @@ function edSave(){
 const toMin=s=>{const m=/^(\d{1,2}):(\d{2})$/.exec(s);return m?(+m[1])*60+(+m[2]):540};
 const fmt=m=>pad(Math.floor((((m%1440)+1440)%1440)/60))+":"+pad((((m%1440)+1440)%1440)%60);
 const dayTag=m=>m<0?"前日 ":"";
+const durText=m=>m>=60?Math.floor(m/60)+"時間"+(m%60?m%60+"分":""):m+"分";
 const plan=()=>data.trip.plans.find(p=>p.id===data.trip.cur);
+const idb2=()=>new Promise((ok,ng)=>{const r=indexedDB.open("kurashi-img",1);r.onupgradeneeded=()=>r.result.createObjectStore("i");r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)});
+const imgPut=async(id,blob)=>{const d=await idb2();return new Promise((ok,ng)=>{const t=d.transaction("i","readwrite");t.objectStore("i").put(blob,id);t.oncomplete=ok;t.onerror=()=>ng(t.error)})};
+const imgGet=async id=>{const d=await idb2();return new Promise(ok=>{const q=d.transaction("i").objectStore("i").get(id);q.onsuccess=()=>ok(q.result);q.onerror=()=>ok(null)})};
+const imgDel=async id=>{try{const d=await idb2();d.transaction("i","readwrite").objectStore("i").delete(id)}catch(e){}};
+const imgUrls=new Map();
+async function imgUrl(id){if(imgUrls.has(id))return imgUrls.get(id);const bl=await imgGet(id);if(!bl)return"";const u=URL.createObjectURL(bl);imgUrls.set(id,u);return u}
+function hydrate(root){(root||document).querySelectorAll("img[data-img]").forEach(im=>{imgUrl(im.dataset.img).then(u=>{if(u)im.src=u})})}
+async function shrink(file){
+  try{const bm=await createImageBitmap(file),k=Math.min(1,1800/Math.max(bm.width,bm.height)),c=document.createElement("canvas");c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
+    return await new Promise(ok=>c.toBlob(x=>ok(x||file),"image/jpeg",.88))}catch(e){return file}
+}
+function showImg(id){
+  open(`<div class="viewer" id="viewer"><img data-img="${esc(id)}" alt="時刻表・乗り換えの画像"></div><p class="chips"><button data-act="imgZoom">拡大・もどす</button><button class="danger" data-act="imgRemove" data-id="${esc(id)}">この画像を消す</button>${closeBtn}</p>`,true);
+  hydrate($("#sheet"));
+}
+let tripOpenCustom={lead:false,wake:false};
 function calcPlan(p){
-  const arrive=toMin(p.arrive),leave=arrive-p.travel-p.buffer,total=p.steps.reduce((s,x)=>s+x.min,0),wake=leave-total;
-  let t=wake;const tl=[{t:wake,label:"起きる",big:true}];
-  p.steps.forEach(s=>{t+=s.min;tl.push({t,label:s.name+"（"+s.min+"分）",from:t-s.min})});
-  tl.push({t:leave,label:"家を出る",big:true});
-  if(p.buffer)tl.push({t:leave+p.travel,label:"着く予定（余裕 "+p.buffer+"分）"});
-  tl.push({t:arrive,label:"到着したい時刻",big:true});
-  return{arrive,leave,wake,total,tl};
+  const train=toMin(p.arrive),leave=train-p.lead,wake=leave-p.wake;
+  const st=p.station?p.station+"で":"";
+  return{train,leave,wake,tl:[{t:wake,label:"起きる",big:true},{t:leave,label:"家を出る",big:true},{t:train,label:st+"電車に乗る",big:true}]};
+}
+const LEADS=[15,20,30],WAKES=[120];
+function chipsFor(key,presets,cur){
+  const custom=!presets.includes(cur);
+  return presets.map(v=>`<button type="button" data-act="trip${key==="lead"?"Lead":"Wake"}" data-v="${v}" class="${cur===v?"on":""}" aria-pressed="${cur===v}">${key==="lead"?v+"分前":durText(v)+"前"}</button>`).join("")
+   +(custom?`<button type="button" class="on" data-act="tripPlus" data-k="${key}">${durText(cur)}前</button>`:"")
+   +`<button type="button" class="mini" data-act="tripPlus" data-k="${key}" aria-label="好きな時間にする">＋</button>`;
 }
 function vTrip(){
   const p=plan();
   if(!p){
-    let h=`<h1>出かける</h1><p class="note">着きたい時刻から逆算して、「何時に起きる？何時に家を出る？」を出します。</p><div class="row add pl" data-kind="trip"><input type="text" placeholder="予定の名前（例：病院）" aria-label="予定の名前" autocomplete="off"><button type="button" class="plus" data-act="add" aria-label="追加">＋</button></div>`;
+    let h=`<h1>おでかけ</h1><p class="note">電車に乗る時刻から逆算して、「何時に起きる？何時に家を出る？」を出します。</p><div class="row add pl" data-kind="trip"><input type="text" placeholder="予定の名前（例：病院）" aria-label="予定の名前" autocomplete="off"><button type="button" class="plus" data-act="add" aria-label="追加">＋</button></div>`;
     h+=data.trip.plans.map(x=>{const c=calcPlan(x);return plainRow(esc(x.name)+` <span class="note">起きる ${dayTag(c.wake)}${fmt(c.wake)} ・ 出発 ${fmt(c.leave)}</span>`,"tripOpen",x.id)}).join("");
     if(!data.trip.plans.length)h+=empty("まだ予定がありません。")+'<p><button data-act="tripSample">サンプルを入れてみる</button></p>';
     return h;
   }
-  const c=calcPlan(p);
-  return `<p><button data-act="tripBack">← 一覧にもどる</button></p><input type="text" class="title" data-f="name" value="${esc(p.name)}" aria-label="予定の名前">
-  <div class="result"><div><span>起きる</span><b>${dayTag(c.wake)}${fmt(c.wake)}</b></div><div><span>家を出る</span><b>${fmt(c.leave)}</b></div></div>
-  <h2>時間を決める</h2>
-  <div class="fields"><label>着きたい時刻<input type="time" data-f="arrive" value="${esc(fmt(c.arrive))}"></label><label>移動 (分)<input type="number" inputmode="numeric" min="0" data-f="travel" value="${p.travel}"></label><label>余裕 (分)<input type="number" inputmode="numeric" min="0" data-f="buffer" value="${p.buffer}"></label></div>
-  <h2>支度（家を出るまで）</h2>
-  ${p.steps.map(s=>`<div class="row step"><input type="text" data-f="sname" data-sid="${esc(s.id)}" value="${esc(s.name)}" aria-label="支度の名前"><input type="number" inputmode="numeric" min="0" data-f="smin" data-sid="${esc(s.id)}" value="${s.min}" aria-label="分"><button data-act="stepDel" data-id="${esc(s.id)}" aria-label="消す">✕</button></div>`).join("")}
-  <div class="row add pl" data-kind="step"><input type="text" placeholder="支度を追加（例：シャワー）" aria-label="支度を追加" autocomplete="off"><button type="button" class="plus" data-act="add" aria-label="追加">＋</button></div>
-  <h2>流れ</h2><div class="tl">${c.tl.map(x=>`<div class="${x.big?"big":""}"><time>${dayTag(x.t)}${fmt(x.t)}</time><span>${esc(x.label)}</span></div>`).join("")}</div>
+  const c=calcPlan(p),O=tripOpenCustom;
+  return `<p><button data-act="tripBack">← 一覧にもどる</button></p><input type="text" class="title" data-f="name" value="${esc(p.name)}" aria-label="おでかけのタイトル">
+  <div class="result"><div><span>起きる</span><b>${dayTag(c.wake)}${fmt(c.wake)}</b></div><div><span>家を出る</span><b>${fmt(c.leave)}</b></div><div><span>電車に乗る</span><b>${fmt(c.train)}</b></div></div>
+  <h2>流れ</h2><div class="tl">${c.tl.map((x,i)=>`<div class="${x.big?"big":""}"><time>${dayTag(x.t)}${fmt(x.t)}</time><span>${esc(x.label)}${i===2?`<span class="thumbs">${p.imgs.map(id=>`<button type="button" class="th" data-act="imgOpen" data-id="${esc(id)}" aria-label="乗り換えの画像を見る"><img data-img="${esc(id)}" alt=""></button>`).join("")}<button type="button" class="mini" data-act="imgAdd" aria-label="時刻表の画像を追加">${p.imgs.length?"＋":"＋ 時刻表の画像"}</button></span>`:""}</span></div>`).join("")}</div>
   <h2>持ち物</h2>${p.items.map(i=>checkRow(i.done,i.name,"tripItem",i.id)).join("")}
   <div class="row add pl" data-kind="tripItem"><input type="text" placeholder="持ち物を追加（例：保険証）" aria-label="持ち物を追加" autocomplete="off"><button type="button" class="plus" data-act="add" aria-label="追加">＋</button></div>
   ${p.items.some(i=>i.done)?'<button data-act="tripReset">チェックを全部はずす</button>':""}
-  <p style="margin-top:22px"><button class="danger" data-act="tripDel">この予定を消す</button></p>`;
+  <h2>時間を決める</h2>
+  <label class="fl">駅</label><div class="row pl"><input type="text" data-f="station" value="${esc(p.station)}" placeholder="〇〇駅" aria-label="駅の名前"><button type="button" class="mini" data-act="tripNearest">最寄り</button></div>
+  <label class="fl">電車に乗る時刻（駅に着きたい時刻）</label><input type="time" data-f="arrive" value="${esc(fmt(c.train))}">
+  <label class="fl">家を出るのは、電車の何分前？</label><div class="chips">${chipsFor("lead",LEADS,p.lead)}</div>
+  ${O.lead?`<div class="row pl cust"><input type="number" inputmode="numeric" min="0" data-f="lead" value="${p.lead}" aria-label="分"><span class="unit">分前</span></div>`:""}
+  <label class="fl">起きるのは、家を出る何時間前？</label><div class="chips">${chipsFor("wake",WAKES,p.wake)}</div>
+  ${O.wake?`<div class="row pl cust"><input type="number" inputmode="numeric" min="0" data-f="wake" value="${p.wake}" aria-label="分"><span class="unit">分前（1時間＝60）</span></div>`:""}
+  <p style="margin-top:26px"><button class="danger" data-act="tripDel">この予定を消す</button></p>`;
 }
 function tripSample(){
-  const p=cleanPlan({id:uid(),name:"おでかけ（サンプル）",arrive:"10:00",travel:40,buffer:10,steps:[{name:"起きて顔を洗う",min:15},{name:"朝ごはん",min:20},{name:"着替え・身支度",min:20}],items:["財布","スマホ","鍵","充電器","ハンカチ"].map(n=>({name:n}))});
+  const p=cleanPlan({id:uid(),name:"おでかけ（サンプル）",station:"〇〇駅",arrive:"09:30",lead:20,wake:120,items:["財布","スマホ","鍵","充電器","ハンカチ"].map(n=>({name:n}))});
   data.trip.plans.push(p);data.trip.cur=p.id;save();render();
 }
 function tripField(el){
   const p=plan();if(!p)return;const f=el.dataset.f,v=el.value;
-  if(f==="name")p.name=v;else if(f==="arrive"){if(/^\d{1,2}:\d{2}$/.test(v))p.arrive=v}
-  else if(f==="travel")p.travel=Math.max(0,num(v,0));else if(f==="buffer")p.buffer=Math.max(0,num(v,0));
-  else{const s=p.steps.find(x=>x.id===el.dataset.sid);if(s){if(f==="sname")s.name=v;else s.min=Math.max(0,num(v,0))}}
-  save();if(f!=="name"&&f!=="sname")render();
+  if(f==="name")p.name=v;else if(f==="station")p.station=v.trim();
+  else if(f==="arrive"){if(/^\d{1,2}:\d{2}$/.test(v))p.arrive=v}
+  else if(f==="lead")p.lead=Math.max(0,num(v,0));else if(f==="wake")p.wake=Math.max(0,num(v,0));
+  save();if(f!=="name")render();
 }
 
 /* ---------- 今日のひとこと（ふきだし） ---------- */
@@ -727,6 +763,7 @@ function render(){
   const V={today:vToday,shop:vShop,food:vFood,jar:vJar,trip:vTrip,trash:()=>vCal("trash"),points:()=>vCal("points"),set:vSet};
   $("#view").innerHTML=V[tab]();
   if(tab==="jar"&&sub.jar==="bin")mountJar();
+  if(tab==="trip")hydrate($("#view"));
 }
 const refresh=()=>{render();if(curSheet&&$("#sheet").open)curSheet()};
 function goTab(t){tab=t;saveUi();render();scrollTo(0,0)}
@@ -738,7 +775,6 @@ function doAdd(row,input){
   else if(k==="todo")data.today.todos.push({id:uid(),name:v,done:false});
   else if(k==="jar"){addEntry(v);input.blur();return}
   else if(k==="trip"){const p=cleanPlan({id:uid(),name:v});data.trip.plans.push(p);data.trip.cur=p.id}
-  else if(k==="step")plan().steps.push({id:uid(),name:v,min:10});
   else if(k==="tripItem")plan().items.push({id:uid(),name:v,done:false});
   save();refresh();
 }
@@ -783,13 +819,20 @@ const A={
   rdAdd:()=>{edSync();const r=cleanRule(rd),ok=r&&(r.kind==="once"?1:(r.days||r.dates||r.digits).length&&(r.kind!=="nth"||r.nths.length));if(!ok){toast("選んでからおしてね");return}ed.rules.push(r);rd=newRd();drawEd()},
   edSave,
   edDel:()=>{if(!confirm("消していい？"))return;const k=ed.k,key=CK[k].key,L=data[k][key];data[k][key]=L.filter(x=>x.id!==ed.id);save();close();render()},
-  tripOpen:(b)=>{data.trip.cur=b.dataset.id;save();render();scrollTo(0,0)},
+  tripOpen:(b)=>{tripOpenCustom={lead:false,wake:false};data.trip.cur=b.dataset.id;save();render();scrollTo(0,0)},
   tripBack:()=>{data.trip.cur=null;save();render()},tripSample,
-  stepDel:(b)=>{const p=plan();p.steps=p.steps.filter(s=>s.id!==b.dataset.id);save();render()},
+  tripLead:(b)=>{plan().lead=+b.dataset.v;tripOpenCustom.lead=false;save();render()},
+  tripWake:(b)=>{plan().wake=+b.dataset.v;tripOpenCustom.wake=false;save();render()},
+  tripPlus:(b)=>{const k=b.dataset.k;tripOpenCustom[k]=!tripOpenCustom[k];render()},
+  imgAdd:()=>$("#imgFile").click(),
+  imgOpen:(b)=>showImg(b.dataset.id),
+  imgZoom:()=>{const v=$("#viewer");if(v)v.classList.toggle("zoom")},
+  imgRemove:async(b)=>{if(!confirm("この画像を消していい？"))return;const p=plan(),id=b.dataset.id;p.imgs=p.imgs.filter(x=>x!==id);imgDel(id);save();close();render()},
+  tripNearest:()=>{plan().station="最寄り駅";save();render()},
   tripItemCheck:(b)=>{const i=plan().items.find(x=>x.id===b.dataset.id);i.done=!i.done;save();render()},
   tripItemOpen:(b)=>{const p=plan(),i=p.items.find(x=>x.id===b.dataset.id);editSheet({title:"持ち物を直す",name:i.name,del:true,save:n=>{i.name=n},del:()=>{p.items=p.items.filter(x=>x!==i)}})},
   tripReset:()=>{plan().items.forEach(i=>i.done=false);save();render()},
-  tripDel:()=>{if(!confirm("この予定を消していい？"))return;data.trip.plans=data.trip.plans.filter(p=>p.id!==data.trip.cur);data.trip.cur=null;save();render()},
+  tripDel:()=>{if(!confirm("この予定を消していい？"))return;(plan().imgs||[]).forEach(imgDel);data.trip.plans=data.trip.plans.filter(p=>p.id!==data.trip.cur);data.trip.cur=null;save();render()},
   export:()=>{const {lock,...rest}=data;sendFile("kurashi-backup.json",JSON.stringify(rest,null,2),"application/json")},
   ics:()=>sendFile("kurashi-calendar.ics",icsText(),"text/calendar"),
   import:()=>{const home=navigator.standalone===true||matchMedia("(display-mode: standalone)").matches;
@@ -801,6 +844,7 @@ const A={
   refresh:async()=>{try{if(navigator.serviceWorker)(await navigator.serviceWorker.getRegistrations()).forEach(r=>r.unregister());if(window.caches)(await caches.keys()).forEach(k=>caches.delete(k))}catch(e){}location.reload()},
 };
 document.addEventListener("click",e=>{
+  if(e.target.closest("#viewer")){A.imgZoom();return}
   const b=e.target.closest("button");
   if(!b){if(e.target.closest(".jarwrap"))shakeJar();return}
   if(b.dataset.tab){goTab(b.dataset.tab);return}
@@ -824,6 +868,11 @@ $("#sheet").addEventListener("click",e=>{
   if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)close();
 });
 $("#sheet").addEventListener("close",()=>{curSheet=null});
+$("#imgFile").addEventListener("change",async e=>{
+  const p=plan(),files=[...e.target.files];e.target.value="";if(!p||!files.length)return;
+  try{for(const f of files){if(p.imgs.length>=12)break;const id=uid(),bl=await shrink(f);await imgPut(id,bl);p.imgs.push(id)}save();render();toast("画像を追加しました")}
+  catch(err){alert("画像を保存できませんでした")}
+});
 $("#fontFile").addEventListener("change",async e=>{
   const f=e.target.files[0];if(!f)return;
   try{const buf=await f.arrayBuffer(),rec={buf,name:f.name.replace(/\.[^.]+$/,"")};await applyFont(rec);await fput(rec);render();toast("フォントを読み込みました")}
