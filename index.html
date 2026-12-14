@@ -197,6 +197,12 @@ dialog button,dialog input{font-size:inherit}
 .count b{font-weight:400;font-size:26px}
 .wend{display:flex;justify-content:center;margin:18px 0 8px}.wend button{background:rgba(255,255,255,.3);border:0;min-height:48px;padding:0 24px}.wend button[disabled]{opacity:.4}
 
+.wm{display:flex;align-items:center;gap:12px;text-align:left}.wth{width:40px;height:40px;border-radius:50%;overflow:hidden;flex:none;background:rgba(255,255,255,.3)}.wth img{width:100%;height:100%;object-fit:cover;display:block}
+.wimg{border-radius:24px;overflow:hidden;background:rgba(0,0,0,.05);margin-bottom:12px;text-align:center}.wimg img{display:block;max-width:100%;max-height:46vh;margin:0 auto;object-fit:contain}.wimg.small img{max-height:160px}
+.linkbtn{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:30px;background:var(--accent);color:#fff;text-decoration:none}
+.chip{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:30px;background:rgba(255,255,255,.4)}
+input[type=url]{border-radius:30px;border:0;background:rgba(255,255,255,.3);min-height:56px;padding:0 22px;width:100%;font:inherit;color:var(--text)}
+
 </style>
 </head>
 <body>
@@ -205,6 +211,7 @@ dialog button,dialog input{font-size:inherit}
 <main id="view"></main>
 <div id="toast" role="status" aria-live="polite"></div>
 <dialog id="sheet"></dialog>
+<input type="file" id="wishImg" accept="image/*" hidden>
 <input type="file" id="imgFile" accept="image/*" multiple hidden>
 <input type="file" id="fontFile" accept=".ttf,.otf,.woff,.woff2,font/*" hidden>
 <input type="file" id="file" accept=".json,application/json" hidden>
@@ -219,14 +226,14 @@ dialog button,dialog input{font-size:inherit}
 </div>
 <script>
 "use strict";
-const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-14-9";
+const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-14-10";
 const ICONS=["m-blue","m-green","m-greenblue","m-palepurple","m-skyblue","m-white","m-yellowgreen","k-rainbow","k-green","k-blue","k-purple","clover"];
 const CHEER=["ひとつ入ったよ","できたね","積み重なってるよ","えらいね","いいね、ためたよ","小さくても、ちゃんとできたこと"];
 const COLORS=["#f0a9a9","#f5c27a","#ecdc7c","#a3d9a0","#80cbdc","#90a9f0","#b9a0ec","#eaa0cb"];
 const MARKMAP={"🔥":"img:fire","♻️":"img:recycle","📦":"img:box"},MARKEMOJI={"img:fire":"🔥","img:recycle":"♻️","img:box":"📦"};
 const TRASH_MARKS=["img:fire","img:recycle","img:box","🧴","🥫","📰","🗑️","👕"];
 const SHOP_MARKS=["🛒","💊","🏪","🛍️","⭐","🍞","🥬","🎫"];
-const TABS=[["today","まいにち"],["shop","買い物"],["food","ごはん"],["jar","できた"],["water","みず"],["trip","おでかけ"],["trash","ごみ"],["points","ポイント"],["set","設定"]];
+const TABS=[["today","まいにち"],["shop","かいもの"],["wish","ほしいもの"],["food","ごはん"],["jar","できた"],["water","みず"],["trip","おでかけ"],["trash","ごみ"],["points","ポイント"],["set","設定"]];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>"&#"+c.charCodeAt(0)+";");
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -242,9 +249,9 @@ const str=x=>String(x==null?"":x);
 const num=(x,d)=>isFinite(parseFloat(x))?parseFloat(x):d;
 
 /* ---------- データ ---------- */
-const blank=()=>({shop:{items:[],shops:[]},food:{items:[],dishes:[],checked:[],list:[]},jar:{entries:[]},trash:{types:[]},points:{shops:[]},trip:{plans:[],cur:null},today:{memo:"",todos:[]},water:{log:[],cur:null},lock:null});
+const blank=()=>({shop:{items:[],shops:[]},food:{items:[],dishes:[],checked:[],list:[]},jar:{entries:[]},trash:{types:[]},points:{shops:[]},trip:{plans:[],cur:null},wish:{items:[],shops:[]},today:{memo:"",todos:[]},water:{log:[],cur:null},lock:null});
 let data=blank(),tab="shop",justAdded=null,curSheet=null,bubbleOff="";
-const sub={shop:"want",food:"list",jar:"bin",water:"bottle",trash:"cal",points:"cal"};
+const sub={shop:"want",wish:"list",food:"list",jar:"bin",water:"bottle",trash:"cal",points:"cal"};
 const now0=new Date(),cal={trash:{y:now0.getFullYear(),m:now0.getMonth()},points:{y:now0.getFullYear(),m:now0.getMonth()}};
 
 function cleanRule(r){
@@ -287,7 +294,7 @@ function valid(s){
 // 旧アプリ(おかいもの/ごはんメモ/できたびん)のバックアップも、中身を見分けて読み込む
 function sectionOf(o){
   if(!o||typeof o!=="object")return null;
-  if(o.shop||o.food||o.jar||o.trash||o.points||o.trip||o.today||o.water)return"all";
+  if(o.shop||o.food||o.jar||o.trash||o.points||o.trip||o.today||o.water||o.wish)return"all";
   if(Array.isArray(o.entries))return"jar";
   if(Array.isArray(o.dishes)&&Array.isArray(o.items))return"food";
   if(Array.isArray(o.shops)&&Array.isArray(o.items))return"shop";
@@ -361,14 +368,14 @@ function editSheet(o){
 /* ---------- 買い物（おかいもの） ---------- */
 const sItem=id=>data.shop.items.find(i=>i.id===id),sShop=id=>data.shop.shops.find(x=>x.id===id);
 function vShop(){
-  let h=seg("shop",[["want","ほしいもの"],["shops","おみせ"]]);
+  let h=seg("shop",[["want","リスト"],["shops","おみせ"]]);
   if(sub.shop==="want"){
-    h+=addRow("shopItem","ほしいものを入力");
-    h+=data.shop.items.map(i=>checkRow(i.done,i.name,"shopItem",i.id)).join("")||empty("ほしいものを入れてね。<br>名前をタップすると、売っているお店を選べます。");
+    h+=addRow("shopItem","かうものを入力");
+    h+=data.shop.items.map(i=>checkRow(i.done,i.name,"shopItem",i.id)).join("")||empty("かうものを入れてね。<br>名前をタップすると、売っているお店を選べます。");
     if(data.shop.items.some(i=>i.done))h+='<button data-act="shopClear">チェックしたものを消す</button>';
   }else{
     h+=addRow("shopShop","お店の名前（例：ダイソー）");
-    h+=data.shop.shops.map(x=>{const n=data.shop.items.filter(i=>!i.done&&i.shops.includes(x.id)).length;return plainRow(esc(x.name)+` <span class="note">${n?"ほしいもの "+n+"こ":"今はなし"}</span>`,"shopShopOpen",x.id)}).join("")||empty("よく行くお店を入れてね。");
+    h+=data.shop.shops.map(x=>{const n=data.shop.items.filter(i=>!i.done&&i.shops.includes(x.id)).length;return plainRow(esc(x.name)+` <span class="note">${n?"かうもの "+n+"こ":"今はなし"}</span>`,"shopShopOpen",x.id)}).join("")||empty("よく行くお店を入れてね。");
   }
   return h;
 }
@@ -383,7 +390,7 @@ function showShopShop(id){
 }
 function editShopItem(id){
   const i=sItem(id);
-  editSheet({title:"ほしいものを編集",name:i.name,del:true,
+  editSheet({title:"かうものを編集",name:i.name,del:true,
     body:`<h2>売っているお店（タップで選ぶ）</h2>${picks(data.shop.shops,i.shops)}<div class="row pl"><input type="text" id="e-new" placeholder="新しいお店の名前" aria-label="新しいお店の名前"><button type="button" class="plus" data-act="eNewShop" aria-label="お店を追加">＋</button></div>`,
     save:n=>{i.name=n;i.shops=pickedIds()},del:()=>{data.shop.items=data.shop.items.filter(x=>x.id!==id)}});
   editState.itemId=id;
@@ -680,8 +687,8 @@ const imgDel=async id=>{try{const d=await idb2();d.transaction("i","readwrite").
 const imgUrls=new Map();
 async function imgUrl(id){if(imgUrls.has(id))return imgUrls.get(id);const bl=await imgGet(id);if(!bl)return"";const u=URL.createObjectURL(bl);imgUrls.set(id,u);return u}
 function hydrate(root){(root||document).querySelectorAll("img[data-img]").forEach(im=>{imgUrl(im.dataset.img).then(u=>{if(u)im.src=u})})}
-async function shrink(file){
-  try{const bm=await createImageBitmap(file),k=Math.min(1,1800/Math.max(bm.width,bm.height)),c=document.createElement("canvas");c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
+async function shrink(file,max){
+  try{const bm=await createImageBitmap(file),k=Math.min(1,(max||1800)/Math.max(bm.width,bm.height)),c=document.createElement("canvas");c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);c.getContext("2d").drawImage(bm,0,0,c.width,c.height);
     return await new Promise(ok=>c.toBlob(x=>ok(x||file),"image/jpeg",.88))}catch(e){return file}
 }
 function showImg(id){
@@ -769,6 +776,64 @@ function vToday(){
   <h2>ポイント</h2><div class="two">${dayBlock("今日",data.points.shops,"なし",t)}${dayBlock("明日",data.points.shops,"なし",m)}</div>
   <h2>メモ</h2><textarea id="memo" rows="6" placeholder="今日のことを自由にメモ" aria-label="メモ">${esc(T.memo)}</textarea>`;
 }
+
+/* ---------- ほしいもの（通販のリンク・画像つき） ---------- */
+const wItem=id=>data.wish.items.find(i=>i.id===id),wShop=id=>data.wish.shops.find(x=>x.id===id);
+const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){return u}};
+const fixUrl=s=>{s=s.trim();if(!s)return"";if(!/^https?:\/\//i.test(s)){if(/\s/.test(s)||!s.includes("."))return null;s="https://"+s}return /^https?:\/\/\S+$/i.test(s)?s:null};
+function vWish(){
+  let h=seg("wish",[["list","リスト"],["shops","おみせ"]]);
+  if(sub.wish==="list"){
+    h+=addRow("wishItem","ほしいものを入力");
+    h+=data.wish.items.map(i=>`<div class="row ${i.done?"done":""}"><button class="main wm" data-act="wishItemOpen" data-id="${esc(i.id)}">${i.img?`<span class="wth"><img data-img="${esc(i.img)}" alt=""></span>`:""}<span>${esc(i.name)}</span></button><button class="check" data-act="wishItemCheck" data-id="${esc(i.id)}" aria-pressed="${i.done}" aria-label="${esc(i.name)}をチェック">${i.done?"✓":""}</button></div>`).join("")||empty("ほしいものを入れてね。<br>名前をタップすると、画像と、買えるお店のリンクが開きます。");
+    if(data.wish.items.some(i=>i.done))h+='<button data-act="wishClear">チェックしたものを消す</button>';
+  }else{
+    h+=addRow("wishShop","お店の名前（例：Amazon）");
+    h+=data.wish.shops.map(x=>{const n=data.wish.items.filter(i=>!i.done&&i.shops.includes(x.id)).length;return plainRow(esc(x.name)+` <span class="note">${n?"ほしいもの "+n+"こ":"今はなし"}</span>`,"wishShopOpen",x.id)}).join("")||empty("よく使う通販やお店を入れてね。");
+  }
+  return h;
+}
+function linkChips(i){
+  const out=[];
+  i.shops.forEach(s=>{const sh=wShop(s);if(!sh)return;const ls=i.links.filter(l=>l.shop===s);
+    if(ls.length)ls.forEach(l=>out.push(`<a class="linkbtn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(sh.name)} ↗</a>`));
+    else out.push(`<span class="chip">${esc(sh.name)}</span>`)});
+  i.links.filter(l=>!l.shop).forEach(l=>out.push(`<a class="linkbtn" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(hostOf(l.url))} ↗</a>`));
+  return out.join("");
+}
+function showWishItem(id){
+  const i=wItem(id);if(!i)return;
+  open(`${i.img?`<div class="wimg"><img data-img="${esc(i.img)}" alt="${esc(i.name)}"></div>`:""}<h1>${esc(i.name)}</h1><h2>売っているお店・リンク</h2><div class="chips">${linkChips(i)||'<span class="note">まだ登録していません</span>'}</div><p class="chips"><button class="primary" data-act="wishItemEdit" data-id="${esc(id)}">編集</button>${closeBtn}</p>`,true,()=>showWishItem(id));
+  hydrate($("#sheet"));
+}
+function showWishShop(id){
+  const x=wShop(id);if(!x)return;
+  const list=data.wish.items.filter(i=>i.shops.includes(id));
+  open(`<h1>${esc(x.name)}</h1>${addRow("wishItem","このお店で買うものを追加",id)}${list.map(i=>`<div class="row ${i.done?"done":""}"><button class="main" data-act="wishItemOpen" data-id="${esc(i.id)}">${esc(i.name)}</button><button class="check" data-act="wishItemCheck" data-id="${esc(i.id)}" aria-pressed="${i.done}">${i.done?"✓":""}</button></div>`).join("")||'<p class="note">このお店でほしいものはまだありません</p>'}<p class="chips"><button data-act="wishShopEdit" data-id="${esc(id)}">名前を直す・消す</button>${closeBtn}</p>`,true,()=>showWishShop(id));
+}
+function editWishShop(id){const x=wShop(id);editSheet({title:"お店を編集",name:x.name,del:true,save:n=>{x.name=n},del:()=>{data.wish.shops=data.wish.shops.filter(s=>s.id!==id);data.wish.items.forEach(i=>{i.shops=i.shops.filter(s=>s!==id);i.links=i.links.filter(l=>l.shop!==id)})}})}
+let wd=null;
+function editWish(id){
+  const i=id?wItem(id):null;
+  wd={id:id||null,name:i?i.name:"",img:i?i.img:"",oldImg:i?i.img:"",shops:i?i.shops.slice():[],links:i?i.links.map(l=>({...l})):[],ls:""};
+  drawWish();
+}
+function wdSync(){const n=$("#wd-name");if(n)wd.name=n.value}
+function drawWish(){
+  const shopName=s=>s?(wShop(s)||{name:"?"}).name:"お店なし（そのほかのリンク）";
+  open(`<div class="stack"><h1>${wd.id?"ほしいものを編集":"ほしいものを追加"}</h1>
+  <input type="text" id="wd-name" value="${esc(wd.name)}" placeholder="ほしいものの名前" autocomplete="off">
+  <h2>画像</h2>${wd.img?`<div class="wimg small"><img data-img="${esc(wd.img)}" alt=""></div>`:""}
+  <div class="chips"><button type="button" data-act="wdImg">${wd.img?"画像をかえる":"画像を選ぶ"}</button>${wd.img?'<button type="button" data-act="wdImgDel">画像をはずす</button>':""}</div>
+  <h2>売っているお店（タップで選ぶ）</h2><div class="chips">${data.wish.shops.map(x=>`<button type="button" data-act="wdShop" data-id="${esc(x.id)}" class="${wd.shops.includes(x.id)?"on":""}" aria-pressed="${wd.shops.includes(x.id)}">${esc(x.name)}</button>`).join("")||'<span class="note">まだお店がありません</span>'}</div>
+  <div class="row pl"><input type="text" id="wd-newshop" placeholder="新しいお店の名前" aria-label="新しいお店の名前"><button type="button" class="plus" data-act="wdNewShop" aria-label="お店を追加">＋</button></div>
+  <h2>リンク（通販ページのURL）</h2>${wd.links.map((l,k)=>`<div class="row"><div class="main static">${esc(shopName(l.shop))}<br><span class="note">${esc(l.url)}</span></div><button data-act="wdLinkDel" data-v="${k}" aria-label="このリンクを消す">✕</button></div>`).join("")}
+  <div class="box"><p class="note" style="margin-top:0">どのお店のリンク？</p><div class="chips">${[""].concat(wd.shops).map(s=>`<button type="button" data-act="wdLinkShop" data-id="${esc(s)}" class="${wd.ls===s?"on":""}" aria-pressed="${wd.ls===s}">${s?esc(shopName(s)):"お店なし"}</button>`).join("")}</div>
+  <div class="row pl" style="margin-top:10px"><input type="url" id="wd-url" placeholder="https://..." aria-label="URL" autocomplete="off" autocapitalize="off"><button type="button" class="plus" data-act="wdLinkAdd" aria-label="リンクを追加">＋</button></div></div>
+  <div class="chips"><button type="button" class="primary" data-act="wdSave">保存</button>${closeBtn}${wd.id?'<button type="button" class="danger" data-act="wdDel">削除</button>':""}</div></div>`,false,null);
+  hydrate($("#sheet"));
+}
+
 /* ---------- 設定 ---------- */
 function vSet(){
   return `<h1>設定</h1>
@@ -820,10 +885,10 @@ async function hash(pw,salt){
 function render(){
   $("#tabs").innerHTML=TABS.map(([id,l])=>`<button data-tab="${id}" ${id===tab?'aria-current="page"':""}>${l}</button>`).join("");
   const cur=$("#tabs [aria-current]");if(cur&&cur.scrollIntoView)cur.scrollIntoView({inline:"center",block:"nearest"});
-  const V={today:vToday,water:vWater,shop:vShop,food:vFood,jar:vJar,trip:vTrip,trash:()=>vCal("trash"),points:()=>vCal("points"),set:vSet};
+  const V={today:vToday,wish:vWish,water:vWater,shop:vShop,food:vFood,jar:vJar,trip:vTrip,trash:()=>vCal("trash"),points:()=>vCal("points"),set:vSet};
   $("#view").innerHTML=V[tab]();
   if(tab==="jar"&&sub.jar==="bin")mountJar();
-  if(tab==="trip")hydrate($("#view"));
+  if(tab==="trip"||tab==="wish")hydrate($("#view"));
 }
 const refresh=()=>{render();if(curSheet&&$("#sheet").open)curSheet()};
 function goTab(t){tab=t;saveUi();render();scrollTo(0,0)}
@@ -833,6 +898,8 @@ function doAdd(row,input){
   else if(k==="shopShop")data.shop.shops.push({id:uid(),name:v});
   else if(k==="foodList")data.food.list.push({id:uid(),name:v,done:false});
   else if(k==="todo")data.today.todos.push({id:uid(),name:v,done:false});
+  else if(k==="wishItem")data.wish.items.unshift({id:uid(),name:v,done:false,shops:x?[x]:[],img:"",links:[]});
+  else if(k==="wishShop")data.wish.shops.push({id:uid(),name:v});
   else if(k==="jar"){addEntry(v);input.blur();return}
   else if(k==="trip"){const p=cleanPlan({id:uid(),name:v});data.trip.plans.push(p);data.trip.cur=p.id}
   else if(k==="tripItem")plan().items.push({id:uid(),name:v,done:false});
@@ -887,6 +954,24 @@ const A={
   waterAdd:()=>{const w=data.water,old=waterCur().length;if(!w.cur)w.cur=uid();w.log.push({id:uid(),ts:Date.now(),s:w.cur});save();waterApply(old+1);if((old+1)*CUP===GOAL)toast("1800ml 達成！すごい！🎉");else toast(CHEER[Math.floor(Math.random()*CHEER.length)])},
   waterUndo:()=>{const l=waterCur();if(!l.length)return;const last=l[l.length-1];data.water.log=data.water.log.filter(x=>x!==last);save();waterApply(l.length-1)},
   waterEnd:()=>{const n=waterCur().length;if(!n)return;if(!confirm("今日の記録を終わる？\n（"+n*CUP+"mlの記録は「きろく」に残って、瓶は空になります）"))return;data.water.cur=null;save();waterApply(0);toast("おつかれさま。また次の記録でね")},
+  wishItemCheck:(b)=>{const i=wItem(b.dataset.id);i.done=!i.done;save();refresh()},
+  wishItemOpen:(b)=>showWishItem(b.dataset.id),wishShopOpen:(b)=>showWishShop(b.dataset.id),
+  wishItemEdit:(b)=>editWish(b.dataset.id),wishShopEdit:(b)=>editWishShop(b.dataset.id),
+  wishClear:()=>{data.wish.items.filter(i=>i.done&&i.img).forEach(i=>imgDel(i.img));data.wish.items=data.wish.items.filter(i=>!i.done);save();refresh()},
+  wdShop:(b)=>{wdSync();const k=wd.shops.indexOf(b.dataset.id);k<0?wd.shops.push(b.dataset.id):wd.shops.splice(k,1);if(wd.ls&&!wd.shops.includes(wd.ls))wd.ls="";drawWish()},
+  wdNewShop:()=>{wdSync();const n=$("#wd-newshop").value.trim();if(!n)return;const s={id:uid(),name:n};data.wish.shops.push(s);wd.shops.push(s.id);save();drawWish()},
+  wdLinkShop:(b)=>{wdSync();wd.ls=b.dataset.id;const u=$("#wd-url").value;drawWish();$("#wd-url").value=u},
+  wdLinkAdd:()=>{wdSync();const u=fixUrl($("#wd-url").value);if(u===null){toast("URLの形を確認してね（https://…）");return}if(!u)return;wd.links.push({id:uid(),shop:wd.ls,url:u});drawWish()},
+  wdLinkDel:(b)=>{wdSync();wd.links.splice(+b.dataset.v,1);drawWish()},
+  wdImg:()=>$("#wishImg").click(),
+  wdImgDel:()=>{wdSync();wd.img="";drawWish()},
+  wdSave:()=>{wdSync();const n=wd.name.trim();if(!n){toast("名前を入れてね");return}
+    const u=$("#wd-url");if(u&&u.value.trim()){const f=fixUrl(u.value);if(f)wd.links.push({id:uid(),shop:wd.ls,url:f})}
+    let i=wd.id?wItem(wd.id):null;if(!i){i={id:uid(),done:false};data.wish.items.unshift(i)}
+    Object.assign(i,{name:n,img:wd.img,shops:wd.shops,links:wd.links});
+    if(wd.oldImg&&wd.oldImg!==wd.img)imgDel(wd.oldImg);
+    save();close();render()},
+  wdDel:()=>{if(!confirm("消していい？"))return;const i=wItem(wd.id);if(i&&i.img)imgDel(i.img);data.wish.items=data.wish.items.filter(x=>x.id!==wd.id);save();close();render()},
   imgAdd:()=>$("#imgFile").click(),
   imgOpen:(b)=>showImg(b.dataset.id),
   imgZoom:()=>{const v=$("#viewer");if(v)v.classList.toggle("zoom")},
@@ -931,6 +1016,10 @@ $("#sheet").addEventListener("click",e=>{
   if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)close();
 });
 $("#sheet").addEventListener("close",()=>{curSheet=null});
+$("#wishImg").addEventListener("change",async e=>{
+  const f=e.target.files[0];e.target.value="";if(!f||!wd)return;
+  try{wdSync();const id=uid(),bl=await shrink(f,1200);await imgPut(id,bl);wd.img=id;drawWish()}catch(err){alert("画像を保存できませんでした")}
+});
 $("#imgFile").addEventListener("change",async e=>{
   const p=plan(),files=[...e.target.files];e.target.value="";if(!p||!files.length)return;
   try{for(const f of files){if(p.imgs.length>=12)break;const id=uid(),bl=await shrink(f);await imgPut(id,bl);p.imgs.push(id)}save();render();toast("画像を追加しました")}
