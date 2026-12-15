@@ -203,6 +203,12 @@ dialog button,dialog input{font-size:inherit}
 .chip{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:30px;background:rgba(255,255,255,.4)}
 input[type=url]{border-radius:30px;border:0;background:rgba(255,255,255,.3);min-height:56px;padding:0 22px;width:100%;font:inherit;color:var(--text)}
 
+.star{color:#ffd21f;text-shadow:0 0 1px rgba(60,40,0,.55),0 1px 2px rgba(60,40,0,.25);margin-right:4px}
+.sortfab{position:fixed;right:calc(16px + env(safe-area-inset-right));bottom:calc(20px + env(safe-area-inset-bottom));z-index:4;min-height:52px;padding:0 22px;border:0;background:rgba(255,255,255,.88);color:var(--text);box-shadow:0 6px 18px rgba(40,30,120,.25)}.sortfab.on{background:var(--accent);color:#fff}
+.srt .hd{width:56px;height:56px;flex:none;display:grid;place-items:center;font-size:26px;border-radius:50%;background:rgba(255,255,255,.4);touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.srt.lift{opacity:.85;transform:scale(1.02)}.srt .main.static{flex:1;min-width:0}
+main{padding-bottom:calc(env(safe-area-inset-bottom) + 90px)}
+
 </style>
 </head>
 <body>
@@ -226,7 +232,7 @@ input[type=url]{border-radius:30px;border:0;background:rgba(255,255,255,.3);min-
 </div>
 <script>
 "use strict";
-const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-14-10";
+const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-14-12";
 const ICONS=["m-blue","m-green","m-greenblue","m-palepurple","m-skyblue","m-white","m-yellowgreen","k-rainbow","k-green","k-blue","k-purple","clover"];
 const CHEER=["ひとつ入ったよ","できたね","積み重なってるよ","えらいね","いいね、ためたよ","小さくても、ちゃんとできたこと"];
 const COLORS=["#f0a9a9","#f5c27a","#ecdc7c","#a3d9a0","#80cbdc","#90a9f0","#b9a0ec","#eaa0cb"];
@@ -286,6 +292,10 @@ function valid(s){
   d.trip.plans=arr(t.plans).map(cleanPlan);
   d.trip.cur=d.trip.plans.some(p=>p.id===t.cur)?t.cur:null;
   const td=s.today||{};d.today.memo=str(td.memo).slice(0,20000);d.today.todos=arr(td.todos).map(i=>({id:str(i.id)||uid(),name:str(i.name),done:!!i.done}));
+  const wi=s.wish||{};d.wish.shops=arr(wi.shops).map(x=>({id:str(x.id),name:str(x.name)}));
+  const wsid=new Set(d.wish.shops.map(x=>x.id)),okUrl=u=>/^https?:\/\/\S+$/i.test(str(u))?str(u):"";
+  d.wish.items=arr(wi.items).map(i=>({id:str(i.id)||uid(),name:str(i.name),done:!!i.done,star:!!i.star,shops:arr(i.shops).map(str).filter(x=>wsid.has(x)),img:str(i.img),
+    links:arr(i.links).map(l=>({id:str(l.id)||uid(),shop:wsid.has(str(l.shop))?str(l.shop):"",url:okUrl(l.url)})).filter(l=>l.url)}));
   const w=s.water||{};d.water.log=arr(w.log).map(x=>({id:str(x.id)||uid(),ts:Number(x.ts),s:str(x.s)||"d"+dayKey(Number(x.ts))})).filter(x=>isFinite(x.ts)).sort((p,q)=>p.ts-q.ts);
   const lw=d.water.log[d.water.log.length-1];d.water.cur=str(w.cur)||(lw&&Date.now()-lw.ts<20*3600e3?lw.s:null)||null;
   d.lock=s.lock&&s.lock.salt&&s.lock.hash?s.lock:null;
@@ -778,6 +788,7 @@ function vToday(){
 }
 
 /* ---------- ほしいもの（通販のリンク・画像つき） ---------- */
+let wishSort=false;
 const wItem=id=>data.wish.items.find(i=>i.id===id),wShop=id=>data.wish.shops.find(x=>x.id===id);
 const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){return u}};
 const fixUrl=s=>{s=s.trim();if(!s)return"";if(!/^https?:\/\//i.test(s)){if(/\s/.test(s)||!s.includes("."))return null;s="https://"+s}return /^https?:\/\/\S+$/i.test(s)?s:null};
@@ -785,8 +796,11 @@ function vWish(){
   let h=seg("wish",[["list","リスト"],["shops","おみせ"]]);
   if(sub.wish==="list"){
     h+=addRow("wishItem","ほしいものを入力");
-    h+=data.wish.items.map(i=>`<div class="row ${i.done?"done":""}"><button class="main wm" data-act="wishItemOpen" data-id="${esc(i.id)}">${i.img?`<span class="wth"><img data-img="${esc(i.img)}" alt=""></span>`:""}<span>${esc(i.name)}</span></button><button class="check" data-act="wishItemCheck" data-id="${esc(i.id)}" aria-pressed="${i.done}" aria-label="${esc(i.name)}をチェック">${i.done?"✓":""}</button></div>`).join("")||empty("ほしいものを入れてね。<br>名前をタップすると、画像と、買えるお店のリンクが開きます。");
-    if(data.wish.items.some(i=>i.done))h+='<button data-act="wishClear">チェックしたものを消す</button>';
+    const star=i=>i.star?'<span class="star" aria-label="優先">★</span>':"";
+    if(wishSort)h+=`<p class="note">≡ をつかんで、上下にうごかしてね</p><div id="wlist">${data.wish.items.map(i=>`<div class="row srt" data-id="${esc(i.id)}"><span class="hd" role="button" aria-label="${esc(i.name)}をつかんで並び替え">≡</span><div class="main static">${star(i)}${esc(i.name)}</div></div>`).join("")}</div>`;
+    else h+=data.wish.items.map(i=>`<div class="row ${i.done?"done":""}"><button class="main wm" data-act="wishItemOpen" data-id="${esc(i.id)}">${i.img?`<span class="wth"><img data-img="${esc(i.img)}" alt=""></span>`:""}<span>${star(i)}${esc(i.name)}</span></button><button class="check" data-act="wishItemCheck" data-id="${esc(i.id)}" aria-pressed="${i.done}" aria-label="${esc(i.name)}をチェック">${i.done?"✓":""}</button></div>`).join("")||empty("ほしいものを入れてね。<br>名前をタップすると、画像と、買えるお店のリンクが開きます。");
+    if(!wishSort&&data.wish.items.some(i=>i.done))h+='<button data-act="wishClear">チェックしたものを消す</button>';
+    if(data.wish.items.length>1)h+=`<button type="button" class="sortfab${wishSort?" on":""}" data-act="wishSort">${wishSort?"おわる":"並び替え"}</button>`;
   }else{
     h+=addRow("wishShop","お店の名前（例：Amazon）");
     h+=data.wish.shops.map(x=>{const n=data.wish.items.filter(i=>!i.done&&i.shops.includes(x.id)).length;return plainRow(esc(x.name)+` <span class="note">${n?"ほしいもの "+n+"こ":"今はなし"}</span>`,"wishShopOpen",x.id)}).join("")||empty("よく使う通販やお店を入れてね。");
@@ -803,7 +817,7 @@ function linkChips(i){
 }
 function showWishItem(id){
   const i=wItem(id);if(!i)return;
-  open(`${i.img?`<div class="wimg"><img data-img="${esc(i.img)}" alt="${esc(i.name)}"></div>`:""}<h1>${esc(i.name)}</h1><h2>売っているお店・リンク</h2><div class="chips">${linkChips(i)||'<span class="note">まだ登録していません</span>'}</div><p class="chips"><button class="primary" data-act="wishItemEdit" data-id="${esc(id)}">編集</button>${closeBtn}</p>`,true,()=>showWishItem(id));
+  open(`${i.img?`<div class="wimg"><img data-img="${esc(i.img)}" alt="${esc(i.name)}"></div>`:""}<h1>${i.star?'<span class="star">★</span> ':""}${esc(i.name)}</h1><h2>売っているお店・リンク</h2><div class="chips">${linkChips(i)||'<span class="note">まだ登録していません</span>'}</div><p class="chips"><button class="primary" data-act="wishItemEdit" data-id="${esc(id)}">編集</button>${closeBtn}</p>`,true,()=>showWishItem(id));
   hydrate($("#sheet"));
 }
 function showWishShop(id){
@@ -815,7 +829,7 @@ function editWishShop(id){const x=wShop(id);editSheet({title:"お店を編集",n
 let wd=null;
 function editWish(id){
   const i=id?wItem(id):null;
-  wd={id:id||null,name:i?i.name:"",img:i?i.img:"",oldImg:i?i.img:"",shops:i?i.shops.slice():[],links:i?i.links.map(l=>({...l})):[],ls:""};
+  wd={id:id||null,star:i?!!i.star:false,name:i?i.name:"",img:i?i.img:"",oldImg:i?i.img:"",shops:i?i.shops.slice():[],links:i?i.links.map(l=>({...l})):[],ls:""};
   drawWish();
 }
 function wdSync(){const n=$("#wd-name");if(n)wd.name=n.value}
@@ -823,6 +837,7 @@ function drawWish(){
   const shopName=s=>s?(wShop(s)||{name:"?"}).name:"お店なし（そのほかのリンク）";
   open(`<div class="stack"><h1>${wd.id?"ほしいものを編集":"ほしいものを追加"}</h1>
   <input type="text" id="wd-name" value="${esc(wd.name)}" placeholder="ほしいものの名前" autocomplete="off">
+  <h2>マーク</h2><div class="chips"><button type="button" data-act="wdStar" class="${wd.star?"on":""}" aria-pressed="${wd.star}"><span class="star">★</span> 今月買う・優先　${wd.star?"ON":"OFF"}</button></div>
   <h2>画像</h2>${wd.img?`<div class="wimg small"><img data-img="${esc(wd.img)}" alt=""></div>`:""}
   <div class="chips"><button type="button" data-act="wdImg">${wd.img?"画像をかえる":"画像を選ぶ"}</button>${wd.img?'<button type="button" data-act="wdImgDel">画像をはずす</button>':""}</div>
   <h2>売っているお店（タップで選ぶ）</h2><div class="chips">${data.wish.shops.map(x=>`<button type="button" data-act="wdShop" data-id="${esc(x.id)}" class="${wd.shops.includes(x.id)?"on":""}" aria-pressed="${wd.shops.includes(x.id)}">${esc(x.name)}</button>`).join("")||'<span class="note">まだお店がありません</span>'}</div>
@@ -891,7 +906,7 @@ function render(){
   if(tab==="trip"||tab==="wish")hydrate($("#view"));
 }
 const refresh=()=>{render();if(curSheet&&$("#sheet").open)curSheet()};
-function goTab(t){tab=t;saveUi();render();scrollTo(0,0)}
+function goTab(t){wishSort=false;tab=t;saveUi();render();scrollTo(0,0)}
 function doAdd(row,input){
   const v=input.value.trim();if(!v)return;const k=row.dataset.kind,x=row.dataset.extra;
   if(k==="shopItem")data.shop.items.unshift({id:uid(),name:v,done:false,shops:x?[x]:[]});
@@ -907,7 +922,7 @@ function doAdd(row,input){
 }
 const A={
   close,
-  sub:(b)=>{sub[b.dataset.key]=b.dataset.id;render();scrollTo(0,0)},
+  sub:(b)=>{wishSort=false;sub[b.dataset.key]=b.dataset.id;render();scrollTo(0,0)},
   goto:(b)=>goTab(b.dataset.id),
   shopItemCheck:(b)=>{const i=sItem(b.dataset.id);i.done=!i.done;save();refresh()},
   shopItemOpen:(b)=>showShopItem(b.dataset.id),shopShopOpen:(b)=>showShopShop(b.dataset.id),
@@ -954,6 +969,7 @@ const A={
   waterAdd:()=>{const w=data.water,old=waterCur().length;if(!w.cur)w.cur=uid();w.log.push({id:uid(),ts:Date.now(),s:w.cur});save();waterApply(old+1);if((old+1)*CUP===GOAL)toast("1800ml 達成！すごい！🎉");else toast(CHEER[Math.floor(Math.random()*CHEER.length)])},
   waterUndo:()=>{const l=waterCur();if(!l.length)return;const last=l[l.length-1];data.water.log=data.water.log.filter(x=>x!==last);save();waterApply(l.length-1)},
   waterEnd:()=>{const n=waterCur().length;if(!n)return;if(!confirm("今日の記録を終わる？\n（"+n*CUP+"mlの記録は「きろく」に残って、瓶は空になります）"))return;data.water.cur=null;save();waterApply(0);toast("おつかれさま。また次の記録でね")},
+  wishSort:()=>{wishSort=!wishSort;render()},
   wishItemCheck:(b)=>{const i=wItem(b.dataset.id);i.done=!i.done;save();refresh()},
   wishItemOpen:(b)=>showWishItem(b.dataset.id),wishShopOpen:(b)=>showWishShop(b.dataset.id),
   wishItemEdit:(b)=>editWish(b.dataset.id),wishShopEdit:(b)=>editWishShop(b.dataset.id),
@@ -963,12 +979,13 @@ const A={
   wdLinkShop:(b)=>{wdSync();wd.ls=b.dataset.id;const u=$("#wd-url").value;drawWish();$("#wd-url").value=u},
   wdLinkAdd:()=>{wdSync();const u=fixUrl($("#wd-url").value);if(u===null){toast("URLの形を確認してね（https://…）");return}if(!u)return;wd.links.push({id:uid(),shop:wd.ls,url:u});drawWish()},
   wdLinkDel:(b)=>{wdSync();wd.links.splice(+b.dataset.v,1);drawWish()},
+  wdStar:()=>{wdSync();wd.star=!wd.star;drawWish()},
   wdImg:()=>$("#wishImg").click(),
   wdImgDel:()=>{wdSync();wd.img="";drawWish()},
   wdSave:()=>{wdSync();const n=wd.name.trim();if(!n){toast("名前を入れてね");return}
     const u=$("#wd-url");if(u&&u.value.trim()){const f=fixUrl(u.value);if(f)wd.links.push({id:uid(),shop:wd.ls,url:f})}
     let i=wd.id?wItem(wd.id):null;if(!i){i={id:uid(),done:false};data.wish.items.unshift(i)}
-    Object.assign(i,{name:n,img:wd.img,shops:wd.shops,links:wd.links});
+    Object.assign(i,{name:n,star:wd.star,img:wd.img,shops:wd.shops,links:wd.links});
     if(wd.oldImg&&wd.oldImg!==wd.img)imgDel(wd.oldImg);
     save();close();render()},
   wdDel:()=>{if(!confirm("消していい？"))return;const i=wItem(wd.id);if(i&&i.img)imgDel(i.img);data.wish.items=data.wish.items.filter(x=>x.id!==wd.id);save();close();render()},
@@ -1000,6 +1017,25 @@ document.addEventListener("click",e=>{
   if(act==="add"){const row=b.closest(".add");doAdd(row,row.querySelector("input"));return}
   if(A[act])A[act](b);
 });
+let drag=null;
+document.addEventListener("pointerdown",e=>{
+  const h=e.target.closest&&e.target.closest(".hd");if(!h)return;
+  const row=h.closest(".srt");if(!row)return;e.preventDefault();
+  drag={row,id:e.pointerId};row.classList.add("lift");try{h.setPointerCapture(e.pointerId)}catch(_){}
+});
+document.addEventListener("pointermove",e=>{
+  if(!drag||e.pointerId!==drag.id)return;e.preventDefault();
+  const list=$("#wlist"),rows=[...list.children].filter(r=>r!==drag.row);
+  let before=null;for(const r of rows){const b=r.getBoundingClientRect();if(e.clientY<b.top+b.height/2){before=r;break}}
+  if(before!==drag.row.nextSibling)list.insertBefore(drag.row,before);
+  if(e.clientY<90)scrollBy(0,-12);else if(e.clientY>innerHeight-90)scrollBy(0,12);
+},{passive:false});
+const endDrag=e=>{
+  if(!drag||(e&&e.pointerId!==drag.id))return;drag.row.classList.remove("lift");
+  const ids=[...$("#wlist").children].map(r=>r.dataset.id),m=new Map(data.wish.items.map(i=>[i.id,i]));
+  data.wish.items=ids.map(id=>m.get(id)).filter(Boolean);save();drag=null;
+};
+document.addEventListener("pointerup",endDrag);document.addEventListener("pointercancel",endDrag);
 document.addEventListener("keydown",e=>{
   if(e.key!=="Enter"||e.isComposing||e.keyCode===229)return;
   const t=e.target;
