@@ -221,6 +221,18 @@ main{padding-bottom:calc(env(safe-area-inset-bottom) + 90px)}
 .gear{min-height:44px;padding:0 18px;border:0;background:rgba(255,255,255,.4);color:var(--text)}
 .wxsug .wxs{padding:3px 0}.wxsug b{font-weight:400;color:var(--accent)}
 .wxhead .mini{white-space:nowrap;flex:none}
+/* 今日：予定カレンダー */
+.evcal{margin:14px 0 8px}
+.cell.evc{min-height:76px;padding:4px 1px;justify-content:flex-start;overflow:hidden;background:rgba(255,255,255,.22)}
+.cell.evc .evs{display:flex;flex-direction:column;gap:2px;width:100%;align-items:stretch}
+.evt{display:block;border-radius:5px;padding:1px 0;letter-spacing:-.04em;font-size:8px;line-height:1.25;color:#2f2b45;text-align:center;white-space:nowrap;overflow:hidden}
+.agd .evt,.row .evt{display:inline-block;font-size:14px;padding:3px 10px;border-radius:99px;margin:2px 4px 2px 0}
+.evm{font-size:9px;text-align:center;color:var(--text)}
+.evadd{width:100%;margin:6px 0 12px}
+.agenda{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.agd{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;border-radius:26px;background:rgba(255,255,255,.22);border:0;padding:12px 18px;color:var(--text);font:inherit}
+.agd .lab{font-size:14px}.agd .dtl{font-size:12px}
+.agl{display:flex;flex-wrap:wrap}
 #home{display:none;position:fixed;inset:0;z-index:4;background:linear-gradient(180deg,#8988ba,#e1c9eb);overflow:hidden;overscroll-behavior:none;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.athome #home{display:flex;justify-content:center;align-items:center}
 body.athome #top,body.athome #view{display:none}
@@ -314,7 +326,7 @@ body::before{background-image:url(data:image/webp;base64,UklGRlxUAgBXRUJQVlA4IFB
 </div>
 <script>
 "use strict";
-const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-26-11";
+const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-26-12";
 const ICONS=["m-blue","m-green","m-greenblue","m-palepurple","m-skyblue","m-white","m-yellowgreen","k-rainbow","k-green","k-blue","k-purple","clover"];
 const CHEER=["ひとつ入ったよ","できたね","積み重なってるよ","えらいね","いいね、ためたよ","小さくても、ちゃんとできたこと"];
 const COLORS=["#f0a9a9","#f5c27a","#ecdc7c","#a3d9a0","#80cbdc","#90a9f0","#b9a0ec","#eaa0cb"];
@@ -337,10 +349,10 @@ const str=x=>String(x==null?"":x);
 const num=(x,d)=>isFinite(parseFloat(x))?parseFloat(x):d;
 
 /* ---------- データ ---------- */
-const blank=()=>({shop:{items:[],shops:[]},food:{items:[],dishes:[],checked:[],list:[]},jar:{entries:[]},trash:{types:[]},points:{shops:[]},trip:{plans:[],cur:null},wish:{items:[],shops:[]},today:{memo:"",todos:[]},water:{log:[],cur:null},weather:{place:null,rules:[]},lock:null});
+const blank=()=>({shop:{items:[],shops:[]},food:{items:[],dishes:[],checked:[],list:[]},jar:{entries:[]},trash:{types:[]},points:{shops:[]},trip:{plans:[],cur:null},wish:{items:[],shops:[]},today:{memo:"",todos:[],events:[]},water:{log:[],cur:null},weather:{place:null,rules:[]},lock:null});
 let data=blank(),tab="shop",justAdded=null,curSheet=null,bubbleOff="";
 const sub={shop:"want",wish:"list",food:"list",jar:"bin",water:"bottle",trash:"cal",points:"cal"};
-const now0=new Date(),cal={trash:{y:now0.getFullYear(),m:now0.getMonth()},points:{y:now0.getFullYear(),m:now0.getMonth()}};
+const now0=new Date(),cal={trash:{y:now0.getFullYear(),m:now0.getMonth()},points:{y:now0.getFullYear(),m:now0.getMonth()},ev:{y:now0.getFullYear(),m:now0.getMonth()}};
 
 function cleanRule(r){
   const k=r&&r.kind,ints=(a,lo,hi)=>arr(a).map(Number).filter(n=>Number.isInteger(n)&&n>=lo&&n<=hi);
@@ -374,6 +386,7 @@ function valid(s){
   d.trip.plans=arr(t.plans).map(cleanPlan);
   d.trip.cur=d.trip.plans.some(p=>p.id===t.cur)?t.cur:null;
   const td=s.today||{};d.today.memo=str(td.memo).slice(0,20000);d.today.todos=arr(td.todos).map(i=>({id:str(i.id)||uid(),name:str(i.name),done:!!i.done}));
+  d.today.events=arr(td.events).map(e=>({id:str(e.id)||uid(),date:str(e.date),name:str(e.name).slice(0,60),color:/^#[0-9a-fA-F]{6}$/.test(str(e.color))?e.color:COLORS[0]})).filter(e=>/^\d{4}-\d{2}-\d{2}$/.test(e.date)&&e.name);
   const wi=s.wish||{};d.wish.shops=arr(wi.shops).map(x=>({id:str(x.id),name:str(x.name)}));
   const wsid=new Set(d.wish.shops.map(x=>x.id)),okUrl=u=>/^https?:\/\/\S+$/i.test(str(u))?str(u):"";
   d.wish.items=arr(wi.items).map(i=>({id:str(i.id)||uid(),name:str(i.name),done:!!i.done,star:!!i.star,shops:arr(i.shops).map(str).filter(x=>wsid.has(x)),img:str(i.img),
@@ -851,6 +864,35 @@ function bubble(){
   return L.length?`<div class="bubble">${L.map(([k,s])=>`<button data-act="goto" data-id="${k}">${s}</button>`).join("")}</div>`:"";
 }
 
+/* ---------- 今日：予定カレンダー ---------- */
+let evForm={id:null,name:"",color:COLORS[0]};
+const evOn=k=>data.today.events.filter(e=>e.date===k);
+const evChip=(e,full)=>`<span class="evt" style="background:${e.color}">${esc(full?e.name:[...e.name].slice(0,5).join(""))}</span>`;
+function evCalHtml(){
+  const c=cal.ev,first=new Date(c.y,c.m,1),n=dim(c.y,c.m),todayK=ymd(new Date());
+  let h=`<div class="calhead"><button data-act="calNav" data-k="ev" data-v="-1" aria-label="前の月">◀</button><button data-act="calNav" data-k="ev" data-v="0" class="ttl">${c.y}年 ${c.m+1}月</button><button data-act="calNav" data-k="ev" data-v="1" aria-label="次の月">▶</button></div><div class="grid">`;
+  h+=[...WD].map((w,i)=>`<div class="wd ${i===0?"sun":i===6?"sat":""}">${w}</div>`).join("");
+  for(let i=0;i<first.getDay();i++)h+="<div></div>";
+  for(let d=1;d<=n;d++){const key=c.y+"-"+pad(c.m+1)+"-"+pad(d),es=evOn(key);
+    h+=`<button class="cell evc ${key===todayK?"today":""}" data-act="evDay" data-d="${key}" aria-label="${c.m+1}月${d}日 ${esc(es.map(x=>x.name).join("、"))}"><span class="dn">${d}</span><span class="evs">${es.slice(0,3).map(e=>evChip(e)).join("")}${es.length>3?`<span class="evm">+${es.length-3}</span>`:""}</span></button>`}
+  return h+"</div>";
+}
+function evAgenda(){
+  const t=new Date();
+  return [["きょう",0],["あした",1],["あさって",2]].map(([lb,i])=>{const d=new Date(t.getFullYear(),t.getMonth(),t.getDate()+i),k=ymd(d),es=evOn(k);
+    return `<button class="agd" data-act="evDay" data-d="${k}"><span class="lab">${lb} <span class="dtl">${d.getMonth()+1}/${d.getDate()}（${WD[d.getDay()]}）</span></span>${es.length?`<span class="agl">${es.map(e=>evChip(e,true)).join("")}</span>`:'<span class="note">予定なし</span>'}</button>`}).join("");
+}
+let evCur=ymd(new Date());
+function showEvDay(d){evCur=d;
+  const dt=new Date(d+"T00:00:00"),es=evOn(d),f=evForm;
+  open(`<div class="stack"><h1>${dayLabel(dt)}</h1>${es.map((e,i)=>`<div class="row"><button class="main" data-act="evEdit" data-id="${esc(e.id)}">${evChip(e,true)}</button><button data-act="evMove" data-id="${esc(e.id)}" data-v="-1" ${i?"":"disabled"} aria-label="上へ">↑</button><button data-act="evMove" data-id="${esc(e.id)}" data-v="1" ${i<es.length-1?"":"disabled"} aria-label="下へ">↓</button><button data-act="evDel" data-id="${esc(e.id)}" aria-label="消す">✕</button></div>`).join("")||'<p class="note">この日の予定はまだありません</p>'}
+  <h2>${f.id?"予定を直す":"予定を追加"}</h2>
+  <input type="text" id="ev-name" value="${esc(f.name)}" placeholder="予定の名前（カレンダーには5文字まで出ます）" autocomplete="off">
+  <div class="chips">${COLORS.map(c=>`<button type="button" class="sw ${f.color===c?"on":""}" style="background:${c}" data-act="evColor" data-v="${c}" aria-label="色" aria-pressed="${f.color===c}"></button>`).join("")}</div>
+  <div class="chips"><button type="button" class="primary" data-act="evSave" data-d="${d}">${f.id?"保存":"追加"}</button>${f.id?'<button type="button" data-act="evNew">やめる</button>':""}${closeBtn}</div></div>`,true,()=>showEvDay(d));
+}
+function evSyncName(){const n=$("#ev-name");if(n)evForm.name=n.value}
+
 /* ---------- 今日（1ページ目） ---------- */
 let clockStyle=0;try{clockStyle=(JSON.parse(localStorage.getItem(UIKEY))||{}).clock|0}catch(e){}
 function clockHtml(){const d=new Date(),h=d.getHours();return (h<12?"AM ":"PM ")+pad(h%12||12)+":"+pad(d.getMinutes())}
@@ -867,6 +909,9 @@ function vToday(){
   const p=data.trip.plans[0],c=p&&calcPlan(p);
   const wk=WD[t.getDay()]+"曜日";
   return `<div class="hero" role="timer" aria-label="日付と時計"><div class="hl"><span class="y">${t.getFullYear()}</span><span class="dd">${t.getMonth()+1}月${t.getDate()}日</span><span class="wk">${wk}</span></div><div class="hr"><span class="clk" id="clk">${clockHtml()}</span>${anaHands()}</div></div>
+  <div class="evcal">${evCalHtml()}</div>
+  <button class="primary evadd" data-act="evDay" data-d="${ymd(t)}">＋ 予定を追加</button>
+  <div class="agenda">${evAgenda()}</div>
     ${wxCard()}
   <h2>今日のやること</h2>${addRow("todo","やることを入力")}${T.todos.map(x=>checkRow(x.done,x.name,"todo",x.id)).join("")||""}${T.todos.some(x=>x.done)?'<button data-act="todoClear">チェックしたものを消す</button>':""}
   <h2>ごみ</h2><div class="two">${dayBlock("きょうすてる",data.trash.types,"なし",m)}${dayBlock("あしたすてる",data.trash.types,"なし",new Date(t.getFullYear(),t.getMonth(),t.getDate()+2))}</div>
@@ -1156,6 +1201,13 @@ const A={
   gem:(b)=>showGem(b.dataset.id),jarEdit:(b)=>jarEdit(b.dataset.id),
   calNav:(b)=>{const c=cal[b.dataset.k],v=+b.dataset.v;if(!v){c.y=now0.getFullYear();c.m=now0.getMonth()}else{const d=new Date(c.y,c.m+v,1);c.y=d.getFullYear();c.m=d.getMonth()}render()},
   day:(b)=>showDay(b.dataset.k,b.dataset.d),
+  evDay:(b)=>{evForm={id:null,name:"",color:COLORS[0]};showEvDay(b.dataset.d)},
+  evColor:(b)=>{evSyncName();evForm.color=b.dataset.v;showEvDay(evCur)},
+  evEdit:(b)=>{const e=data.today.events.find(x=>x.id===b.dataset.id);if(!e)return;evForm={id:e.id,name:e.name,color:e.color};showEvDay(e.date)},
+  evNew:()=>{evForm={id:null,name:"",color:COLORS[0]};showEvDay(evCur)},
+  evMove:(b)=>{const L=data.today.events,i=L.findIndex(x=>x.id===b.dataset.id);if(i<0)return;const v=+b.dataset.v,d=L[i].date;let j=i+v;while(j>=0&&j<L.length&&L[j].date!==d)j+=v;if(j<0||j>=L.length)return;[L[i],L[j]]=[L[j],L[i]];save();render();showEvDay(d)},
+  evDel:(b)=>{const e=data.today.events.find(x=>x.id===b.dataset.id);if(!e||!confirm("この予定を消していい？"))return;data.today.events=data.today.events.filter(x=>x!==e);if(evForm.id===e.id)evForm={id:null,name:"",color:COLORS[0]};save();render();showEvDay(e.date)},
+  evSave:(b)=>{evSyncName();const n=evForm.name.trim();if(!n){toast("予定の名前を入れてね");return}const d=b.dataset.d;if(evForm.id){const e=data.today.events.find(x=>x.id===evForm.id);if(e){e.name=n.slice(0,60);e.color=evForm.color}}else data.today.events.push({id:uid(),date:d,name:n.slice(0,60),color:evForm.color});evForm={id:null,name:"",color:evForm.color};save();render();showEvDay(d)},
   daySkip:(b)=>{const e=CK[b.dataset.k].list().find(x=>x.id===b.dataset.id),i=e.skips.indexOf(b.dataset.d);i<0?e.skips.push(b.dataset.d):e.skips.splice(i,1);save();refresh()},
   dayAdd:(b)=>{const e=CK[b.dataset.k].list().find(x=>x.id===b.dataset.id);e.rules.push({kind:"once",date:b.dataset.d});e.skips=e.skips.filter(s=>s!==b.dataset.d);save();refresh()},
   calEdit:(b)=>calEdit(b.dataset.k,b.dataset.id),
@@ -1255,6 +1307,7 @@ document.addEventListener("keydown",e=>{
   const t=e.target;
   if(t.matches&&t.matches(".add input")){e.preventDefault();doAdd(t.closest(".add"),t)}
   else if(t.id==="e-name"){e.preventDefault();A.eSave()}
+  else if(t.id==="ev-name"){e.preventDefault();A.evSave({dataset:{d:evCur}})}
   else if(t.id==="ed-name"||t.id==="ed-note"){e.preventDefault();edSave()}
   else if(t.dataset&&t.dataset.f){e.preventDefault();t.blur()}
 });
