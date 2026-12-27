@@ -307,6 +307,8 @@ body::before{background-image:url(data:image/webp;base64,UklGRlxUAgBXRUJQVlA4IFB
 .plus.txt{width:auto;min-width:0;padding:0 22px;border-radius:99px;font-size:16px;white-space:nowrap}
 .logbtn{text-align:center;margin:14px 0 6px}.logbtn button{border-radius:99px;padding:12px 34px;font-size:16px}
 .count.jc{margin:21px 0 0}.count.jc+.jarwrap{margin-top:-20px}
+/* ブラウザ（アドレスバーあり）で開いたときは、全体が見えるように縮めて収める */
+@media (display-mode: browser){:root{--W:min(100vw,calc(100dvh*1179/2556))}#hph{width:var(--W)}}
 
 </style>
 </head>
@@ -338,7 +340,7 @@ body::before{background-image:url(data:image/webp;base64,UklGRlxUAgBXRUJQVlA4IFB
 </div>
 <script>
 "use strict";
-const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-28-18";
+const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-28-19";
 const ICONS=["m-blue","m-green","m-greenblue","m-palepurple","m-skyblue","m-white","m-yellowgreen","k-rainbow","k-green","k-blue","k-purple","clover"];
 const CHEER=["ひとつ入ったよ","できたね","積み重なってるよ","えらいね","いいね、ためたよ","小さくても、ちゃんとできたこと"];
 const COLORS=["#f0a9a9","#f5c27a","#ecdc7c","#a3d9a0","#80cbdc","#90a9f0","#b9a0ec","#eaa0cb"];
