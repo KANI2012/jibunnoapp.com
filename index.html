@@ -310,12 +310,13 @@ body::before{background-image:url(data:image/webp;base64,UklGRlxUAgBXRUJQVlA4IFB
 :root{--W:min(100vw,calc(100dvh*1179/2556))}#hph{width:var(--W)}
 html.hm{background:linear-gradient(180deg,#8a89ba 0%,#8e8fc0 8%,#9c9ece 25%,#acade0 50%,#c7bbe7 75%,#dbc5ea 92%,#e2caec 100%) no-repeat;min-height:100%}
 html.hm,html.hm body{background-color:#8988ba}
+#hfill{position:absolute;inset:0;background-size:cover;background-position:center;background-repeat:no-repeat}
 
 </style>
 </head>
 <body>
 <div class="sea" aria-hidden="true"><div class="fish" style="--y:62%;--x:10%;animation-duration:38s;animation-delay:-6s"><span class="fi" style="width:64px;height:30px;animation-duration:4.5s"></span></div><div class="fish" style="--y:74%;--x:60%;animation-duration:30s;animation-delay:-18s"><span class="fi" style="width:46px;height:22px;animation-duration:3.8s"></span></div><div class="fish" style="--y:24%;--x:30%;animation-duration:46s;animation-delay:-30s"><span class="fi" style="width:40px;height:19px;animation-duration:5.0s"></span></div><div class="fish" style="--y:84%;--x:20%;animation-duration:54s;animation-delay:-40s"><span class="fi" style="width:80px;height:38px;animation-duration:5.5s"></span></div><div class="fish" style="--y:44%;--x:70%;animation-duration:34s;animation-delay:-12s"><span class="fi" style="width:34px;height:16px;animation-duration:4.2s"></span></div><div class="fish" style="--y:12%;--x:50%;animation-duration:42s;animation-delay:-22s"><span class="fi" style="width:30px;height:14px;animation-duration:3.6s"></span></div></div>
-<div id="home"><div id="hph"><div class="hbgl hbg"></div></div></div>
+<div id="home"><div id="hfill" class="hbg"></div><div id="hph"><div class="hbgl hbg"></div></div></div>
 <div id="barwrap"><div id="bph"><div class="bar" id="bar">
 <button class="bb hi-main" data-act="barGo" data-id="main" data-b="main" aria-label="メイン画面"></button>
 <button class="bb hi-mizu" data-act="barGo" data-id="water" data-b="water" aria-label="みずカウンター"></button>
@@ -341,7 +342,7 @@ html.hm,html.hm body{background-color:#8988ba}
 </div>
 <script>
 "use strict";
-const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-28-20";
+const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-28-21";
 const ICONS=["m-blue","m-green","m-greenblue","m-palepurple","m-skyblue","m-white","m-yellowgreen","k-rainbow","k-green","k-blue","k-purple","clover"];
 const CHEER=["ひとつ入ったよ","できたね","積み重なってるよ","えらいね","いいね、ためたよ","小さくても、ちゃんとできたこと"];
 const COLORS=["#f0a9a9","#f5c27a","#ecdc7c","#a3d9a0","#80cbdc","#90a9f0","#b9a0ec","#eaa0cb"];
