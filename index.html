@@ -319,6 +319,25 @@ main{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}
 .tl .stop{font-weight:400}.tl .stopb{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;text-decoration:underline dotted;text-underline-offset:4px;cursor:pointer}.stopadd{gap:8px}.stopadd input[type=time]{flex:0 0 auto;width:112px}
 .tl .stopb{padding:0!important;margin:0!important;min-height:0!important;height:auto!important;width:auto!important;background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;display:inline}.stopadd input[type=time]{width:128px;padding-inline:8px;font-size:15px}
 .tripv h1,.tripv h2,.tripv b,.tripv strong,.tripv .title,.tripv .big,.tripv .big time,.tripv .big span,.tripv .result b,.tripv .fl{color:#593c7a!important}
+/* おでかけ: 一日のタイムスケジュールに予定のバーを置く */
+.tlx{position:relative;margin:10px 0 6px}
+.tlx .hl{position:absolute;left:54px;right:0;height:0;border-top:1.5px dashed rgba(89,60,122,.28)}
+.tlx .hr{position:absolute;left:0;width:52px;transform:translateY(-9px);font-style:normal;font-size:13px;color:#593c7a;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tlx .ev{position:absolute;left:62px;right:0;border-radius:24px;display:flex;flex-direction:column;gap:2px;padding:9px 16px;overflow:hidden;color:#593c7a;box-shadow:0 2px 10px rgba(89,60,122,.14)}
+.tlx .ev.sh{flex-direction:row;align-items:center;gap:8px;padding:0 16px;white-space:nowrap}
+.tlx .ev b{font-weight:700;font-size:16px}
+.tlx .ev .dur{font-size:12.5px;color:#593c7a;opacity:.82;font-weight:400;font-variant-numeric:tabular-nums}
+.tlx .ev.sh b{flex:0 0 auto}.tlx .ev.sh .dur{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tlx .stopb{font-weight:700;padding:0!important;margin:0!important;min-height:0!important;height:auto!important;width:auto!important;background:none!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;display:inline;text-align:left;font-size:inherit}
+.tlx .k-wake{background:#d3ebfb}.tlx .k-leave{background:#cdeedd}.tlx .k-train{background:#dcd2f8}.tlx .k-s0{background:#fcd6e2}.tlx .k-s1{background:#ffeab8}.tlx .k-s2{background:#dcedb9}
+.tlx .thumbs{margin-top:4px}
+.tlx .ev.sh .wh{display:none}
+.tlp{margin:10px 0 6px;padding:16px 12px 14px 10px;border-radius:30px;background:rgba(255,255,255,.62);border:1px solid rgba(255,255,255,.7);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.tlp .tlx{margin:0}
+.tripv h2 .sect{all:unset;box-sizing:border-box;cursor:pointer;display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;font:inherit;font-weight:700;color:#593c7a!important;padding:14px 20px;background:rgba(255,255,255,.62);border-radius:999px;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.tripv h2 .sect:focus-visible{outline:3px solid #8f78d2;outline-offset:3px;border-radius:8px}
+.timebox{display:flex;flex-direction:column;gap:8px;padding:6px 0 4px}
+.cell.evc .pills{margin-bottom:2px}.cell.evc{min-height:88px}
 
 </style>
 </head>
@@ -350,7 +369,7 @@ main{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}
 </div>
 <script>
 "use strict";
-const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-28-23";
+const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-30-24";
 const ICONS=["m-blue","m-green","m-greenblue","m-palepurple","m-skyblue","m-white","m-yellowgreen","k-rainbow","k-green","k-blue","k-purple","clover"];
 const CHEER=["ひとつ入ったよ","できたね","積み重なってるよ","えらいね","いいね、ためたよ","小さくても、ちゃんとできたこと"];
 const COLORS=["#f0a9a9","#f5c27a","#ecdc7c","#a3d9a0","#80cbdc","#90a9f0","#b9a0ec","#eaa0cb"];
@@ -918,21 +937,23 @@ function vTrip(){
   const c=calcPlan(p),O=tripOpenCustom;
   return `<div class="tripv"><p><button data-act="tripBack">← 一覧にもどる</button></p><input type="text" class="title" data-f="name" value="${esc(p.name)}" aria-label="おでかけのタイトル">
   <div class="result"><div><span>起きる</span><b>${dayTag(c.wake)}${fmt(c.wake)}</b></div><div><span>家を出る</span><b>${fmt(c.leave)}</b></div><div><span>電車に乗る</span><b>${fmt(c.train)}</b></div></div>
-  <h2>流れ</h2><div class="tl">${c.tl.map((x,i)=>`<div class="${x.big?"big":""}${x.stop?" stop":""}"><time>${dayTag(x.t)}${fmt(x.t)}</time><span>${x.stop?`<button type="button" class="stopb" data-act="tripStopOpen" data-id="${esc(x.stop)}">${esc(x.label)}</button>`:esc(x.label)}${x.train?`<span class="thumbs">${p.imgs.map(id=>`<button type="button" class="th" data-act="imgOpen" data-id="${esc(id)}" aria-label="乗り換えの画像を見る"><img data-img="${esc(id)}" alt=""></button>`).join("")}<button type="button" class="mini" data-act="imgAdd" aria-label="時刻表の画像を追加">${p.imgs.length?"＋":"＋ 時刻表の画像"}</button></span>`:""}</span></div>`).join("")}</div>
+  <h2>流れ</h2>${tlx(p,c)}
   <div class="row add pl stopadd" data-kind="tripStop"><input type="text" placeholder="コンビニなど" aria-label="流れに足す予定" autocomplete="off"><input type="time" value="${fmt(c.leave)}" aria-label="その予定の時刻"><button type="button" class="plus" data-act="add" aria-label="追加">＋</button></div>
   <p class="note">時間を入れると、自動で時間どおりに並びます。足した予定は、タップで直したり消したりできます。</p>
-  <h2>持ち物</h2>${p.items.map(i=>checkRow(i.done,i.name,"tripItem",i.id)).join("")}
-  <div class="row add pl" data-kind="tripItem"><input type="text" placeholder="持ち物を追加（例：保険証）" aria-label="持ち物を追加" autocomplete="off"><button type="button" class="plus" data-act="add" aria-label="追加">＋</button></div>
-  ${p.items.some(i=>i.done)?'<button data-act="tripReset">チェックを全部はずす</button>':""}
-  <h2>時間を決める</h2>
+  <h2><button type="button" class="sect" data-act="tripTime" aria-expanded="${!!O.time}">時間を決める <span aria-hidden="true">${O.time?"▲":"▼"}</span></button></h2>
+  ${O.time?`<div class="timebox">
   <label class="fl">駅</label><div class="row pl"><input type="text" data-f="station" value="${esc(p.station)}" placeholder="〇〇駅" aria-label="駅の名前"><button type="button" class="mini" data-act="tripNearest">最寄り</button></div>
   <label class="fl">電車に乗る時刻（駅に着きたい時刻）</label><input type="time" data-f="arrive" value="${esc(fmt(c.train))}">
   <label class="fl">家を出るのは、電車の何分前？</label><div class="chips">${chipsFor("lead",LEADS,p.lead)}</div>
   ${O.lead?`<div class="row pl cust"><input type="number" inputmode="numeric" min="0" data-f="lead" value="${p.lead}" aria-label="分"><span class="unit">分前</span></div>`:""}
   <label class="fl">起きるのは、家を出る何時間前？</label><div class="chips">${chipsFor("wake",WAKES,p.wake)}</div>
   ${O.wake?`<div class="row pl cust"><input type="number" inputmode="numeric" min="0" data-f="wake" value="${p.wake}" aria-label="分"><span class="unit">分前（1時間＝60）</span></div>`:""}
-  <p style="margin-top:26px"><button class="danger" data-act="tripDel">この予定を消す</button></p>
-  <div class="chips"><button type="button" data-act="tripImg" data-k="flow">ながれの画像</button><button type="button" data-act="tripImg" data-k="items">もちものの画像</button></div></div>`;
+  </div>`:""}
+  <h2>持ち物</h2>${p.items.map(i=>checkRow(i.done,i.name,"tripItem",i.id)).join("")}
+  <div class="row add pl" data-kind="tripItem"><input type="text" placeholder="持ち物を追加（例：保険証）" aria-label="持ち物を追加" autocomplete="off"><button type="button" class="plus" data-act="add" aria-label="追加">＋</button></div>
+  ${p.items.some(i=>i.done)?'<button data-act="tripReset">チェックを全部はずす</button>':""}
+  <div class="chips"><button type="button" data-act="tripImg" data-k="flow">ながれの画像</button><button type="button" data-act="tripImg" data-k="items">もちものの画像</button></div>
+  <p style="margin-top:96px"><button class="danger" data-act="tripDel">この予定を消す</button></p></div>`;
 }
 
 /* ---------- 感熱紙用の白黒画像 ---------- */
@@ -979,6 +1000,20 @@ async function tripImgSave(){
     if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e&&e.name==="AbortError")return}
   const a=document.createElement("a");a.href=tripBlobUrl;a.download=tripBlobName;document.body.appendChild(a);a.click();a.remove();toast("保存したよ（保存先を確認してね）");
 }
+
+function durTxt(d){return d>=60?Math.floor(d/60)+"時間"+(d%60?d%60+"分":""):d+"分"}
+function tlx(p,c){
+  const PPM=1.8,tl=c.tl,segs=[],start=Math.floor(tl[0].t/60)*60,lead=Math.round((tl[0].t-start)*PPM);let y=lead;
+  tl.forEach((x,i)=>{const nx=tl[i+1],d=nx?nx.t-x.t:0,h=nx?Math.max(34,Math.round(d*PPM)):(p.imgs.length?100:66);segs.push({x,nx,d,h,top:y});y+=h});
+  const total=y+4,pos=t=>{if(t<=tl[0].t)return lead>0?(t-start)/(tl[0].t-start)*lead:0;for(const g of segs){if(g.nx&&t>=g.x.t&&t<g.nx.t)return g.top+(t-g.x.t)/g.d*g.h}return segs[segs.length-1].top};
+  let ticks="";for(let t=start;t<=tl[tl.length-1].t;t+=60){const yy=pos(t);ticks+=`<i class="hl" style="top:${yy}px"></i><i class="hr" style="top:${yy}px">${dayTag(t)}${Math.floor(((t%1440)+1440)%1440/60)}:00</i>`}
+  const rows=segs.map((g,i)=>{const x=g.x,kind=x.train?"k-train":x.stop?"k-s"+(i%3):x.o===0?"k-wake":"k-leave",what=x.o===0?"支度の時間":x.o===1?"移動の時間":"",short=g.h<56;
+    const lab=x.stop?`<button type="button" class="stopb" data-act="tripStopOpen" data-id="${esc(x.stop)}">${esc(x.label)}</button>`:esc(x.label);
+    const sub=g.nx?`<small class="dur">${what?`<span class="wh">${what} ・ </span>`:""}${fmt(x.t)}〜${fmt(g.nx.t)}（${durTxt(g.d)}）</small>`:`<small class="dur">${fmt(x.t)}</small>`;
+    const th=x.train?`<span class="thumbs">${p.imgs.map(id=>`<button type="button" class="th" data-act="imgOpen" data-id="${esc(id)}" aria-label="乗り換えの画像を見る"><img data-img="${esc(id)}" alt=""></button>`).join("")}<button type="button" class="mini" data-act="imgAdd" aria-label="時刻表の画像を追加">${p.imgs.length?"＋":"＋ 時刻表の画像"}</button></span>`:"";
+    return `<div class="ev ${kind}${short?" sh":""}" style="top:${g.top}px;height:${g.h-5}px"><b>${lab}</b>${sub}${th}</div>`}).join("");
+  return `<div class="tlp"><div class="tlx" style="height:${total}px">${ticks}${rows}</div></div>`;
+}
 function tripSample(){
   const p=cleanPlan({id:uid(),name:"おでかけ（サンプル）",station:"〇〇駅",arrive:"09:30",lead:20,wake:120,items:["財布","スマホ","鍵","充電器","ハンカチ"].map(n=>({name:n}))});
   data.trip.plans.push(p);data.trip.cur=p.id;save();render();
@@ -1011,8 +1046,8 @@ function evCalHtml(){
   let h=`<div class="calhead"><button data-act="calNav" data-k="ev" data-v="-1" aria-label="前の月">◀</button><button data-act="calNav" data-k="ev" data-v="0" class="ttl">${c.y}年 ${c.m+1}月</button><button data-act="calNav" data-k="ev" data-v="1" aria-label="次の月">▶</button></div><div class="grid">`;
   h+=[...WD].map((w,i)=>`<div class="wd ${i===0?"sun":i===6?"sat":""}">${w}</div>`).join("");
   for(let i=0;i<first.getDay();i++)h+="<div></div>";
-  for(let d=1;d<=n;d++){const key=c.y+"-"+pad(c.m+1)+"-"+pad(d),es=evOn(key);
-    h+=`<button class="cell evc ${key===todayK?"today":""}" data-act="evDay" data-d="${key}" aria-label="${c.m+1}月${d}日 ${esc(es.map(x=>x.name).join("、"))}"><span class="dn">${d}</span><span class="evs">${es.slice(0,3).map(e=>evChip(e)).join("")}${es.length>3?`<span class="evm">+${es.length-3}</span>`:""}</span></button>`}
+  for(let d=1;d<=n;d++){const key=c.y+"-"+pad(c.m+1)+"-"+pad(d),es=evOn(key),dt=new Date(c.y,c.m,d),ex=[...hits(data.trash.types,dt),...hits(data.points.shops,dt)],mk=ex.slice(0,4).map(pill).join("");
+    h+=`<button class="cell evc ${key===todayK?"today":""}" data-act="evDay" data-d="${key}" aria-label="${c.m+1}月${d}日 ${esc(es.concat(ex).map(x=>x.name).join("、"))}"><span class="dn">${d}</span>${mk?`<span class="pills">${mk}</span>`:""}<span class="evs">${es.slice(0,3).map(e=>evChip(e)).join("")}${es.length>3?`<span class="evm">+${es.length-3}</span>`:""}</span></button>`}
   return h+"</div>";
 }
 function evAgenda(){
@@ -1023,7 +1058,9 @@ function evAgenda(){
 let evCur=ymd(new Date());
 function showEvDay(d){evCur=d;
   const dt=new Date(d+"T00:00:00"),es=evOn(d),f=evForm;
-  open(`<div class="stack"><h1>${dayLabel(dt)}</h1>${es.map((e,i)=>`<div class="row"><button class="main" data-act="evEdit" data-id="${esc(e.id)}">${evChip(e,true)}</button><button data-act="evMove" data-id="${esc(e.id)}" data-v="-1" ${i?"":"disabled"} aria-label="上へ">↑</button><button data-act="evMove" data-id="${esc(e.id)}" data-v="1" ${i<es.length-1?"":"disabled"} aria-label="下へ">↓</button><button data-act="evDel" data-id="${esc(e.id)}" aria-label="消す">✕</button></div>`).join("")||'<p class="note">この日の予定はまだありません</p>'}
+  const exr=(lb,L)=>{const h=hits(L,dt);return h.length?`<h2>${lb}</h2>${h.map(e=>`<div class="row"><div class="main static">${pill(e)} ${esc(e.name)}${e.note?`<br><span class="note">${esc(e.note)}</span>`:""}</div></div>`).join("")}`:""};
+  const exh=exr("ごみ",data.trash.types)+exr("ポイント",data.points.shops);
+  open(`<div class="stack"><h1>${dayLabel(dt)}</h1>${es.map((e,i)=>`<div class="row"><button class="main" data-act="evEdit" data-id="${esc(e.id)}">${evChip(e,true)}</button><button data-act="evMove" data-id="${esc(e.id)}" data-v="-1" ${i?"":"disabled"} aria-label="上へ">↑</button><button data-act="evMove" data-id="${esc(e.id)}" data-v="1" ${i<es.length-1?"":"disabled"} aria-label="下へ">↓</button><button data-act="evDel" data-id="${esc(e.id)}" aria-label="消す">✕</button></div>`).join("")||'<p class="note">この日の予定はまだありません</p>'}${exh}
   <h2>${f.id?"予定を直す":"予定を追加"}</h2>
   <input type="text" id="ev-name" value="${esc(f.name)}" placeholder="予定の名前（カレンダーには5文字まで出ます）" autocomplete="off">
   <div class="chips">${COLORS.map(c=>`<button type="button" class="sw ${f.color===c?"on":""}" style="background:${c}" data-act="evColor" data-v="${c}" aria-label="色" aria-pressed="${f.color===c}"></button>`).join("")}</div>
@@ -1368,6 +1405,7 @@ const A={
   tripBack:()=>{data.trip.cur=null;save();render()},tripSample,
   tripLead:(b)=>{plan().lead=+b.dataset.v;tripOpenCustom.lead=false;save();render()},
   tripWake:(b)=>{plan().wake=+b.dataset.v;tripOpenCustom.wake=false;save();render()},
+  tripTime:()=>{tripOpenCustom.time=!tripOpenCustom.time;render()},
   tripPlus:(b)=>{const k=b.dataset.k;tripOpenCustom[k]=!tripOpenCustom[k];render()},
   waterAdd:()=>{const w=data.water,old=waterCur().length;if(!w.cur)w.cur=uid();w.log.push({id:uid(),ts:Date.now(),s:w.cur});save();waterApply(old+1);if((old+1)*CUP===GOAL){const by={};w.log.forEach(x=>by[x.s]=(by[x.s]||0)+1);const k=Object.keys(by).filter(x=>x!==w.cur&&by[x]*CUP>=GOAL).length;toast(["達成だー！ 🎉","達成できた～！ 🎉"][k%2])}},
   waterUndo:()=>{const l=waterCur();if(!l.length)return;const last=l[l.length-1];data.water.log=data.water.log.filter(x=>x!==last);save();waterApply(l.length-1)},
