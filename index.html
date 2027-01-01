@@ -369,7 +369,7 @@ main{padding-bottom:calc(env(safe-area-inset-bottom) + 130px)}
 </div>
 <script>
 "use strict";
-const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2026-12-31-25";
+const KEY="kurashi-v1",UIKEY="kurashi-ui",PER=20,VERSION="2027-01-01-26";
 const ICONS=["m-blue","m-green","m-greenblue","m-palepurple","m-skyblue","m-white","m-yellowgreen","k-rainbow","k-green","k-blue","k-purple","clover"];
 const CHEER=["ひとつ入ったよ","できたね","積み重なってるよ","えらいね","いいね、ためたよ","小さくても、ちゃんとできたこと"];
 const COLORS=["#f0a9a9","#f5c27a","#ecdc7c","#a3d9a0","#80cbdc","#90a9f0","#b9a0ec","#eaa0cb"];
@@ -439,7 +439,7 @@ function valid(s){
   d.weather.place=pl&&isFinite(pl.lat)&&isFinite(pl.lon)&&Math.abs(pl.lat)<=90&&Math.abs(pl.lon)<=180?{name:str(pl.name),lat:+pl.lat,lon:+pl.lon}:null;
   d.weather.rules=arr(wx.rules).map(r=>({id:str(r.id)||uid(),from:num(r.from,0),text:str(r.text)})).filter(r=>r.text);
   const w=s.water||{};d.water.log=arr(w.log).map(x=>({id:str(x.id)||uid(),ts:Number(x.ts),s:str(x.s)||"d"+dayKey(Number(x.ts))})).filter(x=>isFinite(x.ts)).sort((p,q)=>p.ts-q.ts);
-  const lw=d.water.log[d.water.log.length-1];d.water.cur=str(w.cur)||(lw&&Date.now()-lw.ts<20*3600e3?lw.s:null)||null;
+  const lw=d.water.log[d.water.log.length-1];d.water.cur=str(w.cur)||null;
   d.lock=s.lock&&s.lock.salt&&s.lock.hash?s.lock:null;
   return d;
 }
@@ -852,11 +852,12 @@ function edSave(){
 /* ---------- みず（300mlを1日6回＝1800ml） ---------- */
 const CUP=300,GOAL=1800,CUPS=GOAL/CUP;
 let waterPaint=null;
+const W_CUT=5*3600e3,wDay=t=>dayKey(t-W_CUT); // 朝5時までは前の日あつかい（夜ふかしでも日付がずれない）
 const W_TOP=41,W_BOT=979,W_H=997,IDLE=20*3600e3;
-// いまの記録（「今日の記録を終わる」を押すまで続く。20時間なにも記録がなければ自動で区切る）
+// いまの記録（朝5時をこえると自動で区切る。「今日の記録を終わる」を押して区切ることもできる）
 function waterCur(){
   const w=data.water,mine=w.log.filter(x=>x.s===w.cur);
-  if(w.cur&&mine.length&&Date.now()-mine[mine.length-1].ts>IDLE)w.cur=null;
+  if(w.cur&&mine.length&&(wDay(mine[0].ts)!==wDay(Date.now())||Date.now()-mine[mine.length-1].ts>IDLE))w.cur=null;
   return w.cur?w.log.filter(x=>x.s===w.cur):[];
 }
 function vWater(){
@@ -868,15 +869,14 @@ function vWater(){
     <div class="bottlebox${ml>=GOAL?" full":""}" id="bbox"><div class="bw"><div class="wlv" style="--lv:${lv}"></div></div><div class="bo"></div>${[1,2,3,4,5,6].map(i=>`<span class="scale" style="bottom:${((W_H-(W_BOT-(W_BOT-W_TOP)*i/CUPS))/W_H*100).toFixed(1)}%">${i*CUP}</span>`).join("")}</div>
     <div class="cups" id="cups">${Array.from({length:CUPS},(_,i)=>`<i class="${i<n?"on":""}"></i>`).join("")}</div>
     <div class="row pl wbtn"><button type="button" class="wadd" data-act="waterAdd">＋ 300ml 飲んだ</button><button type="button" class="mini" data-act="waterUndo" ${n?"":"disabled"}>ひとつ取り消す</button></div>
-    <div class="wend"><button type="button" data-act="waterEnd" ${n?"":"disabled"}>今日の記録を終わる</button></div>
     <p class="logbtn"><button type="button" data-act="sub" data-key="water" data-id="log">きろく</button></p>`;
   }else{
     h+=`<p class="logbtn"><button type="button" data-act="sub" data-key="water" data-id="bottle">← びんにもどる</button></p>`;
     const by=new Map();data.water.log.forEach(x=>{if(!by.has(x.s))by.set(x.s,[]);by.get(x.s).push(x)});
     const ss=[...by.entries()].sort((p,q)=>q[1][0].ts-p[1][0].ts).slice(0,30);
-    h+=ss.map(([id,l])=>{const d=new Date(l[0].ts),c=l.length,now=id===data.water.cur&&n;
+    h+=ss.map(([id,l])=>{const d=new Date(l[0].ts-W_CUT),c=l.length,now=id===data.water.cur&&n;
       return `<div class="row"><div class="main static" style="display:flex;justify-content:space-between;gap:8px"><span>${d.getMonth()+1}月${d.getDate()}日（${WD[d.getDay()]}）${now?'<span class="note">いま</span>':""}</span><span>${c*CUP}ml ${c*CUP>=GOAL?"✓":""}</span></div></div>`}).join("")||empty("まだ記録がありません。");
-    h+='<p class="note">1800ml＝300ml×6回で達成（✓）。日付は、その記録を始めた日だよ。</p>';
+    h+='<p class="note">1800ml＝300ml×6回で達成（✓）。朝5時で、自動で新しい日の記録になるよ（0時をすぎても、5時までは同じ日あつかい）。</p>';
   }
   return h;
 }
